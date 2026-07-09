@@ -1,15 +1,12 @@
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.models import Base
-
-if TYPE_CHECKING:
-    from app.intake.models import IntakeRequest
+from app.intake.types import CollectedSlots
 
 
 class VoiceSession(Base):
@@ -19,7 +16,7 @@ class VoiceSession(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
     current_step: Mapped[str] = mapped_column(String(64), nullable=False)
-    collected_data: Mapped[dict[str, Any]] = mapped_column(
+    collected_data: Mapped[CollectedSlots] = mapped_column(
         JSONB, nullable=False, insert_default=dict
     )
     intake_request_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -38,10 +35,9 @@ class VoiceSession(Base):
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    intake_request: Mapped["IntakeRequest | None"] = relationship(
+    intake_request = relationship(
         "IntakeRequest",
         foreign_keys=[intake_request_id],
-        back_populates="voice_session",
         uselist=False,
     )
     turns: Mapped[list["VoiceTurn"]] = relationship(

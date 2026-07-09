@@ -1,12 +1,15 @@
+from __future__ import annotations
+
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.models import Base
+from app.intake.types import IntakeDetails, SourcePayload
 
 if TYPE_CHECKING:
     from app.voice_channel.models import VoiceSession
@@ -25,9 +28,9 @@ class IntakeRequest(Base):
     channel: Mapped[str] = mapped_column(String(16), nullable=False)
     request_type: Mapped[str] = mapped_column(String(64), nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
-    details: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, insert_default=dict)
+    details: Mapped[IntakeDetails] = mapped_column(JSONB, nullable=False, insert_default=dict)
     needs_human: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    source_payload: Mapped[dict[str, Any]] = mapped_column(
+    source_payload: Mapped[SourcePayload] = mapped_column(
         JSONB, nullable=False, insert_default=dict
     )
     analysis_provider: Mapped[str] = mapped_column(String(32), nullable=False)
@@ -47,9 +50,8 @@ class IntakeRequest(Base):
         nullable=False,
     )
 
-    voice_session: Mapped["VoiceSession | None"] = relationship(
+    voice_session: Mapped[VoiceSession | None] = relationship(
         "VoiceSession",
         foreign_keys=[voice_session_id],
-        back_populates="intake_request",
         uselist=False,
     )

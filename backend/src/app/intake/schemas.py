@@ -1,42 +1,46 @@
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
+
+from app.intake.types import (
+    CollectedSlots,
+    IntakeDetails,
+    IntakeMetadata,
+    SourcePayload,
+    empty_collected_slots,
+    empty_intake_details,
+    empty_intake_metadata,
+    empty_source_payload,
+    require_intake_details,
+    require_source_payload,
+)
 
 Channel = Literal["text", "voice"]
 VoiceRole = Literal["bot", "user"]
 
-
-def _require_object_dict(value: Any) -> dict[str, Any]:
-    if not isinstance(value, dict):
-        msg = "must be a JSON object"
-        raise ValueError(msg)
-    return value
+IntakeDetailsField = Annotated[IntakeDetails, BeforeValidator(require_intake_details)]
+SourcePayloadField = Annotated[SourcePayload, BeforeValidator(require_source_payload)]
 
 
 @dataclass(frozen=True)
 class IntakeInput:
     channel: Channel
     raw_text: str
-    collected: dict[str, Any] = field(default_factory=dict)
-    metadata: dict[str, Any] = field(default_factory=dict)
+    collected: CollectedSlots = field(default_factory=empty_collected_slots)
+    metadata: IntakeMetadata = field(default_factory=empty_intake_metadata)
 
 
 class IntakeResult(BaseModel):
     channel: Channel
     request_type: str
     summary: str
-    details: dict[str, Any] = Field(default_factory=dict)
+    details: IntakeDetailsField = Field(default_factory=empty_intake_details)
     needs_human: bool
     analysis_provider: str = "rule_based"
-    source_payload: dict[str, Any] = Field(default_factory=dict)
-
-    @field_validator("details", "source_payload")
-    @classmethod
-    def validate_object_fields(cls, value: Any) -> dict[str, Any]:
-        return _require_object_dict(value)
+    source_payload: SourcePayloadField = Field(default_factory=empty_source_payload)
 
     @field_validator("summary")
     @classmethod
@@ -74,18 +78,13 @@ class IntakeRequestDetail(BaseModel):
     channel: Channel
     request_type: str
     summary: str
-    details: dict[str, Any]
+    details: IntakeDetailsField
     needs_human: bool
     analysis_provider: str
-    source_payload: dict[str, Any]
+    source_payload: SourcePayloadField
     voice_session_id: UUID | None = None
     voice_turns: list[VoiceTurnRead] = Field(default_factory=list)
     created_at: datetime
-
-    @field_validator("details", "source_payload")
-    @classmethod
-    def validate_object_fields(cls, value: Any) -> dict[str, Any]:
-        return _require_object_dict(value)
 
 
 class TextIntakeCreate(BaseModel):

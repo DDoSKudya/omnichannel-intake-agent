@@ -8,9 +8,7 @@ from app.settings.models import AppSetting
 
 def get_setting(key: str) -> Any | None:
     row = get_session().get(AppSetting, key)
-    if row is None:
-        return None
-    return row.value
+    return None if row is None else row.value
 
 
 def upsert_setting(key: str, value: Any) -> AppSetting:
