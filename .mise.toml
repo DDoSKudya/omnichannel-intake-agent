@@ -1,0 +1,44 @@
+[tools]
+python = "3.12"
+node = "20"
+uv = "latest"
+
+[env]
+_.file = ".env"
+
+[tasks.lint]
+description = "Run pre-commit on all tracked files"
+run = [
+  "uv sync --directory backend --all-groups",
+  "npm --prefix frontend ci",
+  "uv run --directory backend pre-commit run --all-files",
+]
+
+[tasks.test]
+description = "Build images and run backend health checks"
+run = [
+  "docker compose build",
+  "docker compose run --rm --no-deps backend uv run pytest -q",
+  "npm --prefix frontend ci",
+  "npm --prefix frontend run typecheck",
+  "npm --prefix frontend run build",
+]
+
+[tasks.dev]
+description = "Start core stack"
+run = "docker compose up --build"
+
+[tasks.dev-full]
+description = "Start core stack with optional AI and TTS profiles (phase 5+)"
+run = "docker compose --profile ai --profile tts up --build"
+
+[tasks.up]
+description = "Start core stack in background"
+run = [
+  "docker compose up -d --build",
+  "echo 'App: http://localhost  |  Health: http://localhost/api/v1/health'",
+]
+
+[tasks.down]
+description = "Stop all stacks"
+run = "docker compose --profile ai --profile tts down --remove-orphans"
