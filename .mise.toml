@@ -1,0 +1,36 @@
+[tools]
+python = "3.12"
+node = "20"
+uv = "latest"
+
+[tasks.up]
+description = "Start stack in background"
+run = "docker compose up -d --build"
+
+[tasks.down]
+description = "Stop stack"
+run = "docker compose down --remove-orphans"
+
+[tasks.dev]
+description = "Start stack in foreground with logs"
+run = "docker compose up --build"
+
+[tasks.lint]
+description = "Run linters"
+run = [
+  "uv sync --directory backend --all-groups",
+  "uv run --directory backend pre-commit install",
+  "uv run --directory backend pre-commit run --all-files",
+  "uv run --directory backend mypy",
+  "npm --prefix frontend ci",
+  "npm --prefix frontend run typecheck",
+]
+
+[tasks.test]
+description = "Run backend and frontend tests"
+run = [
+  "uv sync --directory backend --all-groups",
+  "uv run --directory backend pytest -q",
+  "npm --prefix frontend ci",
+  "npm --prefix frontend run build",
+]
