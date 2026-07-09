@@ -17,7 +17,7 @@ def save_intake_request(row: IntakeRequest) -> IntakeRequest:
 
 
 def get_intake_request(request_id: uuid.UUID) -> IntakeRequest | None:
-    return get_session().get(IntakeRequest, request_id)
+    return get_session().scalar(select(IntakeRequest).where(IntakeRequest.id == request_id))
 
 
 def get_intake_request_detail(request_id: uuid.UUID) -> IntakeRequestDetail | None:
@@ -26,9 +26,7 @@ def get_intake_request_detail(request_id: uuid.UUID) -> IntakeRequestDetail | No
         .options(selectinload(IntakeRequest.voice_session).selectinload(VoiceSession.turns))
         .where(IntakeRequest.id == request_id)
     )
-    if row is None:
-        return None
-    return to_intake_request_detail(row)
+    return None if row is None else to_intake_request_detail(row)
 
 
 def list_intake_requests(

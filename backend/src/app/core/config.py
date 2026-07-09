@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     docs_enabled: bool = True
     log_level: str = "INFO"
     cors_origins: str = "http://localhost"
+    ai_provider: str = "rule_based"
+    ai_fallback_to_rule_based: bool = True
 
     @property
     def cors_origin_list(self) -> list[str]:

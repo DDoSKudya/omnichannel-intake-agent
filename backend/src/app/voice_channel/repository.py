@@ -14,7 +14,7 @@ def save_voice_session(row: VoiceSession) -> VoiceSession:
 
 
 def get_voice_session(session_id: uuid.UUID) -> VoiceSession | None:
-    return get_session().get(VoiceSession, session_id)
+    return get_session().scalar(select(VoiceSession).where(VoiceSession.id == session_id))
 
 
 def save_voice_turn(row: VoiceTurn) -> VoiceTurn:
