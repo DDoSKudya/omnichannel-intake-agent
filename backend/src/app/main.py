@@ -8,12 +8,14 @@ from app.core.config import settings
 from app.core.db import engine
 from app.core.db_middleware import db_session_middleware
 from app.core.logging import configure_logging
+from app.core.migrate import run_migrations
 from app.health.router import router as health_router
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
+    run_migrations()
     yield
     engine.dispose()
 
