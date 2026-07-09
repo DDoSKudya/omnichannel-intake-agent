@@ -5,7 +5,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.db import get_session
 from app.intake.models import IntakeRequest
-from app.intake.schemas import Channel, IntakeRequestDetail, VoiceTurnRead
+from app.intake.schemas import Channel, IntakeRequestDetail, IntakeRequestListItem, VoiceTurnRead
 from app.voice_channel.models import VoiceSession
 
 
@@ -42,6 +42,24 @@ def list_intake_requests(
     if needs_human is not None:
         query = query.where(IntakeRequest.needs_human == needs_human)
     return list(get_session().scalars(query.limit(limit).offset(offset)))
+
+
+def list_intake_request_items(
+    *,
+    channel: Channel | None = None,
+    needs_human: bool | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[IntakeRequestListItem]:
+    return [
+        IntakeRequestListItem.model_validate(row)
+        for row in list_intake_requests(
+            channel=channel,
+            needs_human=needs_human,
+            limit=limit,
+            offset=offset,
+        )
+    ]
 
 
 def to_intake_request_detail(row: IntakeRequest) -> IntakeRequestDetail:
