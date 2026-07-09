@@ -11,6 +11,7 @@ from app.core.logging import configure_logging
 from app.core.migrate import run_migrations
 from app.health.router import router as health_router
 from app.intake.router import router as intake_router
+from app.settings.router import router as settings_router
 from app.text_channel.router import router as text_router
 from app.voice_channel.router import router as voice_router
 
@@ -43,6 +44,7 @@ def create_app() -> FastAPI:
     app.include_router(intake_router, prefix="/api/v1")
     app.include_router(text_router, prefix="/api/v1")
     app.include_router(voice_router, prefix="/api/v1")
+    app.include_router(settings_router, prefix="/api/v1")
     return app
 
 

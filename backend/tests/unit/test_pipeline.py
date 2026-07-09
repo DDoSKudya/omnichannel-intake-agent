@@ -12,7 +12,7 @@ def _mock_analysis() -> AnalysisResult:
         summary="Customer reports duplicate charge. Contact: +38269123456.",
         details={"contact": "+38269123456"},
         needs_human=True,
-        provider="mock",
+        provider="ollama",
     )
 
 
@@ -43,7 +43,7 @@ def test_pipeline_uses_injected_analyzer() -> None:
     analyzer.assert_called_once_with("charged twice", {})
     save_mock.assert_called_once()
     assert row.request_type == "billing"
-    assert row.analysis_provider == "mock"
+    assert row.analysis_provider == "ollama"
     assert row.channel == "text"
 
 
@@ -105,7 +105,7 @@ def test_pipeline_persists_intake_request() -> None:
     saved_row = save_mock.call_args.args[0]
     assert saved_row.request_type == "billing"
     assert saved_row.channel == "text"
-    assert saved_row.analysis_provider == "mock"
+    assert saved_row.analysis_provider == "ollama"
 
 
 def test_pipeline_result_passes_schema_validation() -> None:

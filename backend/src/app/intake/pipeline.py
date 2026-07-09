@@ -2,11 +2,11 @@ import uuid
 
 from app.analysis.factory import get_analyzer
 from app.analysis.schemas import AnalyzerFn
-from app.core.config import settings
 from app.intake.models import IntakeRequest
 from app.intake.repository import save_intake_request
 from app.intake.schemas import IntakeInput
 from app.intake.types import IntakeMetadata, SourcePayload
+from app.settings.runtime import get_runtime_settings
 
 _VOICE_TEXT_SLOTS = ("issue_description", "customer_name", "contact")
 
@@ -16,7 +16,7 @@ def run_intake_pipeline(
     *,
     analyzer: AnalyzerFn | None = None,
 ) -> IntakeRequest:
-    analyzer_fn = analyzer or get_analyzer(settings)
+    analyzer_fn = analyzer or get_analyzer(get_runtime_settings())
     normalized_text = _normalize_text(intake_input)
     analysis = analyzer_fn(normalized_text, intake_input.collected)
 
