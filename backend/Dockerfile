@@ -17,6 +17,8 @@ RUN uv sync --locked --all-groups
 
 COPY src ./src
 COPY tests ./tests
+COPY alembic.ini ./
+COPY migrations ./migrations
 
 EXPOSE 8000
 
