@@ -3,42 +3,34 @@ python = "3.12"
 node = "20"
 uv = "latest"
 
-[env]
-_.file = ".env"
+[tasks.up]
+description = "Start stack in background"
+run = "docker compose up -d --build"
+
+[tasks.down]
+description = "Stop stack"
+run = "docker compose down --remove-orphans"
+
+[tasks.dev]
+description = "Start stack in foreground with logs"
+run = "docker compose up --build"
 
 [tasks.lint]
-description = "Run pre-commit on all tracked files"
+description = "Run linters"
 run = [
   "uv sync --directory backend --all-groups",
-  "npm --prefix frontend ci",
+  "uv run --directory backend pre-commit install",
   "uv run --directory backend pre-commit run --all-files",
+  "uv run --directory backend mypy",
+  "npm --prefix frontend ci",
+  "npm --prefix frontend run typecheck",
 ]
 
 [tasks.test]
-description = "Build images and run backend health checks"
+description = "Run backend and frontend tests"
 run = [
-  "docker compose build",
-  "docker compose run --rm --no-deps backend uv run pytest -q",
+  "uv sync --directory backend --all-groups",
+  "uv run --directory backend pytest -q",
   "npm --prefix frontend ci",
-  "npm --prefix frontend run typecheck",
   "npm --prefix frontend run build",
 ]
-
-[tasks.dev]
-description = "Start core stack"
-run = "docker compose up --build"
-
-[tasks.dev-full]
-description = "Start core stack with optional AI and TTS profiles (phase 5+)"
-run = "docker compose --profile ai --profile tts up --build"
-
-[tasks.up]
-description = "Start core stack in background"
-run = [
-  "docker compose up -d --build",
-  "echo 'App: http://localhost  |  Health: http://localhost/api/v1/health'",
-]
-
-[tasks.down]
-description = "Stop all stacks"
-run = "docker compose --profile ai --profile tts down --remove-orphans"
