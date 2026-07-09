@@ -5,6 +5,7 @@ from app.intake.pipeline import run_intake_pipeline
 from app.intake.repository import get_intake_request_detail
 from app.intake.schemas import IntakeInput, VoiceRole, VoiceTurnRead
 from app.intake.types import CollectedSlots
+from app.tts.factory import synthesize_speech
 from app.voice_channel.dialogue import (
     INITIAL_STEP,
     DialogueStep,
@@ -49,6 +50,7 @@ def create_voice_session() -> VoiceSessionCreateResponse:
         session_id=session.id,
         status="active",
         bot_message=bot_message,
+        audio_url=synthesize_speech(bot_message),
         step=INITIAL_STEP,
     )
 
@@ -76,6 +78,7 @@ def reply_to_voice_session(session_id: uuid.UUID, message: str) -> VoiceSessionR
         status="active",
         done=False,
         bot_message=bot_message,
+        audio_url=synthesize_speech(bot_message),
         step=result.next_step,
     )
 

@@ -7,6 +7,10 @@ uv = "latest"
 description = "Start stack in background"
 run = "docker compose up -d --build"
 
+[tasks.dev-full]
+description = "Start core stack with AI and TTS profiles"
+run = "docker compose --profile ai --profile tts up --build"
+
 [tasks.down]
 description = "Stop stack"
 run = "docker compose down --remove-orphans"
