@@ -10,6 +10,8 @@ from app.core.db_middleware import db_session_middleware
 from app.core.logging import configure_logging
 from app.core.migrate import run_migrations
 from app.health.router import router as health_router
+from app.intake.router import router as intake_router
+from app.text_channel.router import router as text_router
 
 
 @asynccontextmanager
@@ -37,6 +39,8 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     app.include_router(health_router, prefix="/api/v1")
+    app.include_router(intake_router, prefix="/api/v1")
+    app.include_router(text_router, prefix="/api/v1")
     return app
 
 

@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock, patch
 
 from app.analysis.schemas import AnalysisResult
+from app.intake.models import IntakeRequest
 from app.intake.pipeline import run_intake_pipeline
 from app.intake.schemas import IntakeInput, IntakeResult
 
@@ -15,27 +16,42 @@ def _mock_analysis() -> AnalysisResult:
     )
 
 
+def _to_intake_result(row: IntakeRequest) -> IntakeResult:
+    return IntakeResult.model_validate(
+        {
+            "channel": row.channel,
+            "request_type": row.request_type,
+            "summary": row.summary,
+            "details": row.details,
+            "needs_human": row.needs_human,
+            "analysis_provider": row.analysis_provider,
+            "source_payload": row.source_payload,
+        }
+    )
+
+
 def test_pipeline_uses_injected_analyzer() -> None:
     analyzer = MagicMock(return_value=_mock_analysis())
 
     with patch("app.intake.pipeline.save_intake_request") as save_mock:
-        result = run_intake_pipeline(
+        save_mock.side_effect = lambda row: row
+        row = run_intake_pipeline(
             IntakeInput(channel="text", raw_text="charged twice"),
             analyzer=analyzer,
         )
 
     analyzer.assert_called_once_with("charged twice", {})
     save_mock.assert_called_once()
-    assert result.request_type == "billing"
-    assert result.analysis_provider == "mock"
-    assert result.channel == "text"
+    assert row.request_type == "billing"
+    assert row.analysis_provider == "mock"
+    assert row.channel == "text"
 
 
 def test_pipeline_builds_source_payload() -> None:
     analyzer = MagicMock(return_value=_mock_analysis())
 
-    with patch("app.intake.pipeline.save_intake_request"):
-        result = run_intake_pipeline(
+    with patch("app.intake.pipeline.save_intake_request", side_effect=lambda row: row):
+        row = run_intake_pipeline(
             IntakeInput(
                 channel="voice",
                 raw_text="transcript",
@@ -45,14 +61,14 @@ def test_pipeline_builds_source_payload() -> None:
             analyzer=analyzer,
         )
 
-    assert result.source_payload["raw_text"] == "transcript"
-    assert result.source_payload["collected"]["customer_name"] == "Anna"
+    assert row.source_payload["raw_text"] == "transcript"
+    assert row.source_payload["collected"]["customer_name"] == "Anna"
 
 
 def test_pipeline_normalizes_voice_collected_text() -> None:
     analyzer = MagicMock(return_value=_mock_analysis())
 
-    with patch("app.intake.pipeline.save_intake_request"):
+    with patch("app.intake.pipeline.save_intake_request", side_effect=lambda row: row):
         run_intake_pipeline(
             IntakeInput(
                 channel="voice",
@@ -80,6 +96,7 @@ def test_pipeline_persists_intake_request() -> None:
     analyzer = MagicMock(return_value=_mock_analysis())
 
     with patch("app.intake.pipeline.save_intake_request") as save_mock:
+        save_mock.side_effect = lambda row: row
         run_intake_pipeline(
             IntakeInput(channel="text", raw_text="billing issue"),
             analyzer=analyzer,
@@ -94,11 +111,12 @@ def test_pipeline_persists_intake_request() -> None:
 def test_pipeline_result_passes_schema_validation() -> None:
     analyzer = MagicMock(return_value=_mock_analysis())
 
-    with patch("app.intake.pipeline.save_intake_request"):
-        result = run_intake_pipeline(
+    with patch("app.intake.pipeline.save_intake_request", side_effect=lambda row: row):
+        row = run_intake_pipeline(
             IntakeInput(channel="text", raw_text="billing"),
             analyzer=analyzer,
         )
 
+    result = _to_intake_result(row)
     validated = IntakeResult.model_validate(result.model_dump())
     assert validated == result
