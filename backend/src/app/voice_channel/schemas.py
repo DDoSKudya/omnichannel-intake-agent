@@ -1,0 +1,51 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field, field_validator
+
+from app.intake.schemas import IntakeRequestDetail, VoiceTurnRead
+from app.intake.types import CollectedSlots
+from app.voice_channel.dialogue import DialogueStep
+
+
+class VoiceSessionCreateResponse(BaseModel):
+    session_id: UUID
+    status: Literal["active"]
+    bot_message: str
+    audio_url: str | None = None
+    step: DialogueStep
+
+
+class VoiceReplyCreate(BaseModel):
+    message: str = Field(min_length=1, max_length=10_000)
+
+    @field_validator("message")
+    @classmethod
+    def validate_message(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            msg = "message must not be empty"
+            raise ValueError(msg)
+        return stripped
+
+
+class VoiceSessionReplyResponse(BaseModel):
+    session_id: UUID
+    status: Literal["active", "completed"]
+    done: bool
+    bot_message: str | None = None
+    audio_url: str | None = None
+    step: DialogueStep | None = None
+    intake_request: IntakeRequestDetail | None = None
+
+
+class VoiceSessionDetail(BaseModel):
+    session_id: UUID
+    status: str
+    current_step: str
+    collected_data: CollectedSlots
+    intake_request_id: UUID | None
+    turns: list[VoiceTurnRead]
+    created_at: datetime
+    completed_at: datetime | None
