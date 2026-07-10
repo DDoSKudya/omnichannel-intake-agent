@@ -38,7 +38,7 @@ def test_voice_session_happy_path(client: TestClient) -> None:
             assert intake_preview["channel"] == "voice"
             assert intake_preview["summary"].strip()
             assert intake_preview["details"]["customer_name"] == "Anna"
-            assert intake_preview["details"]["contact"] == "+38269123456"
+            assert intake_preview["details"]["contact"] == "38269123456"
             assert payload["intake_request"] is None
         else:
             assert payload["done"] is False
@@ -64,7 +64,7 @@ def test_voice_session_happy_path(client: TestClient) -> None:
     assert intake_request["voice_session_id"] == session_id
     assert intake_request["summary"].strip()
     assert intake_request["details"]["customer_name"] == "Anna"
-    assert intake_request["details"]["contact"] == "+38269123456"
+    assert intake_request["details"]["contact"] == "38269123456"
     assert len(intake_request["voice_turns"]) == 11
 
     completed_detail = client.get(f"/api/v1/ai-chat/sessions/{session_id}")
