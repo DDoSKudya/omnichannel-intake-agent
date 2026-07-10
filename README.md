@@ -107,6 +107,33 @@ mise run test
   </tr>
 </table>
 
+## Интерфейс
+
+Ниже — ключевые экраны приложения. Скриншоты помогают быстро понять, как выглядит ручная форма, ИИ-чат, список заявок, детальная карточка и экран настроек.
+
+<table>
+  <tr>
+    <td width="50%"><strong>Главная / список заявок</strong></td>
+    <td width="50%"><strong>Создание заявки через форму</strong></td>
+  </tr>
+  <tr>
+    <td><img src="docs/content/requests.svg" alt="Список заявок" width="100%"></td>
+    <td><img src="docs/content/new-request-manual-form.svg" alt="Создание заявки через ручную форму" width="100%"></td>
+  </tr>
+  <tr>
+    <td width="50%"><strong>Создание заявки через ИИ-чат</strong></td>
+    <td width="50%"><strong>Детальная карточка заявки</strong></td>
+  </tr>
+  <tr>
+    <td><img src="docs/content/new-request-ai-chat.svg" alt="Создание заявки через ИИ-чат" width="100%"></td>
+    <td><img src="docs/content/request-detail.svg" alt="Детальная карточка заявки" width="100%"></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/content/settings.svg" alt="Экран настроек AI" width="82%">
+</p>
+
 ---
 
 ## Запуск
@@ -175,6 +202,10 @@ npm --prefix frontend ci
 
 Слева в UI: **«Модель в RAM»** / **«Загрузка…»** — статус обновляется каждые 5 с.
 
+<p align="center">
+  <img src="docs/content/settings.svg" alt="Настройки поставщика AI, base URL и состояния модели" width="82%">
+</p>
+
 | Режим | Как включить | Что даёт |
 | ----- | ------------ | -------- |
 | **rule_based** | радиокнопка в Settings | Анализ по правилам, Ollama выгружена |
@@ -222,6 +253,17 @@ npm --prefix frontend ci
 
 При провайдере <strong>rule_based</strong> (по умолчанию): ИИ-чат работает <strong>полностью локально</strong> — сценарий по шагам, анализ по правилам, без Ollama и без OpenAI. При <strong>ollama</strong> или <strong>openai</strong>: тот же чеклист полей, но диалог ведёт LLM с уточняющими вопросами.
 
+<table>
+  <tr>
+    <td width="50%"><strong>Пошаговая ручная форма</strong></td>
+    <td width="50%"><strong>ИИ-чат с автоматическим предпросмотром</strong></td>
+  </tr>
+  <tr>
+    <td><img src="docs/content/main-form.svg" alt="Основная форма приёма обращения" width="100%"></td>
+    <td><img src="docs/content/new-request-ai-chat.svg" alt="ИИ-чат для сбора обращения" width="100%"></td>
+  </tr>
+</table>
+
 ---
 
 ## Возможности
@@ -234,6 +276,17 @@ npm --prefix frontend ci
 | Settings | Provider (`rule_based` / `ollama` / `openai`), test-ai, ключ и base URL OpenAI |
 | Анализ | `request_type`, `summary`, `details`, `needs_human` — единый JSON |
 | Локализация | Интерфейс RU / EN |
+
+<table>
+  <tr>
+    <td width="50%"><strong>Список заявок</strong></td>
+    <td width="50%"><strong>Карточка заявки</strong></td>
+  </tr>
+  <tr>
+    <td><img src="docs/content/requests.svg" alt="Экран списка заявок" width="100%"></td>
+    <td><img src="docs/content/request-detail.svg" alt="Экран детальной карточки заявки" width="100%"></td>
+  </tr>
+</table>
 
 ---
 
