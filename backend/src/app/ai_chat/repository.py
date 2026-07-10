@@ -39,6 +39,7 @@ def list_voice_turns(session_id: uuid.UUID) -> list[VoiceTurn]:
     return list(
         get_session().scalars(
             select(VoiceTurn)
+            .options(selectinload(VoiceTurn.attachments))
             .where(VoiceTurn.session_id == session_id)
             .order_by(VoiceTurn.created_at)
         )

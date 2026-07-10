@@ -3,8 +3,6 @@ from app.analysis.schemas import AnalysisResult, AnalyzerFn
 from app.intake.types import CollectedSlots
 from app.settings.runtime import RuntimeSettings
 
-OPENAI_BASE_URL = "https://api.openai.com"
-
 
 def build_openai_analyzer(runtime: RuntimeSettings) -> AnalyzerFn:
     def analyze(text: str, collected: CollectedSlots) -> AnalysisResult:
@@ -12,7 +10,7 @@ def build_openai_analyzer(runtime: RuntimeSettings) -> AnalyzerFn:
             msg = "openai api key is not configured"
             raise ValueError(msg)
         return request_chat_analysis(
-            base_url=OPENAI_BASE_URL,
+            base_url=runtime.openai_base_url,
             model=runtime.openai_model,
             provider="openai",
             text=text,

@@ -26,7 +26,8 @@ const {
   pendingConfirm,
   modalResult,
   resultModalOpen,
-  loading,
+  deletingSessionId,
+  chatBusy,
   confirming,
   error,
   attachments,
@@ -39,7 +40,6 @@ const {
   addAttachments,
   removeAttachment,
   dismissPreview,
-  openPreviewModal,
 } = useAiChatSession(() => currentLocale.value);
 
 const isPreview = computed(() => pendingConfirm.value && modalResult.value !== null);
@@ -66,7 +66,6 @@ watch(
           type="button"
           class="voice-session-new"
           :title="t('voice.newChat')"
-          :disabled="loading"
           @click="createNew"
         >
           <span class="voice-session-new-icon" aria-hidden="true">
@@ -81,7 +80,6 @@ watch(
                 type="button"
                 class="voice-session-item"
                 :class="{ 'voice-session-item-active': session.session_id === sessionId }"
-                :disabled="loading"
                 @click="switchSession(session.session_id)"
               >
                 <span class="voice-session-item-title">{{ session.title }}</span>
@@ -91,7 +89,7 @@ watch(
                 type="button"
                 class="voice-session-delete"
                 :aria-label="t('voice.deleteChat')"
-                :disabled="loading"
+                :disabled="deletingSessionId === session.session_id"
                 @click="removeSession(session.session_id)"
               >
                 <TrashIcon class="icon-sm" aria-hidden="true" />
@@ -101,13 +99,6 @@ watch(
       </aside>
 
       <div class="voice-chat-column">
-        <div v-if="pendingConfirm" class="voice-confirm-banner">
-          <p>{{ t("result.previewTitle") }}</p>
-          <button type="button" class="btn-primary btn-sm" @click="openPreviewModal">
-            {{ t("result.confirm") }}
-          </button>
-        </div>
-
         <Transition name="panel-rise" mode="out-in">
           <div v-if="!sessionId" key="empty" class="voice-chat-empty">
             <ChatBubbleLeftRightIcon class="voice-chat-empty-icon" aria-hidden="true" />
@@ -118,10 +109,11 @@ watch(
             v-else
             :key="sessionId"
             embedded
+            :session-key="sessionId"
             :turns="turns"
             :attachments="attachments"
-            :loading="loading"
-            :compose-locked="status === 'completed' || status === 'pending_confirm'"
+            :loading="chatBusy"
+            :compose-locked="status === 'completed'"
             :attachments-locked="status === 'completed'"
             @send="send"
             @attach="addAttachments"
@@ -141,6 +133,9 @@ watch(
       <template v-if="isPreview" #footer>
         <LocaleSurface>
         <div class="modal-actions">
+          <button type="button" class="btn-ghost" :disabled="confirming" @click="dismissPreview">
+            {{ t("common.cancel") }}
+          </button>
           <button type="button" class="btn-primary" :disabled="confirming" @click="confirm">
             {{ confirming ? t("result.confirming") : t("result.confirm") }}
           </button>

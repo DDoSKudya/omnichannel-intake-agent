@@ -5,25 +5,28 @@ uv = "latest"
 
 [tasks.up]
 description = "Start stack in background"
-run = "docker compose up -d --build"
+run = [
+  "python scripts/setup_env.py",
+  "docker compose up -d --build",
+]
 
-[tasks.dev-full]
-description = "Start core stack with AI profile"
-run = "docker compose --profile ai up --build"
+[tasks.dev]
+description = "Start stack in foreground"
+run = [
+  "python scripts/setup_env.py",
+  "docker compose up --build",
+]
 
 [tasks.down]
 description = "Stop stack"
 run = "docker compose down --remove-orphans"
 
-[tasks.dev]
-description = "Start stack in foreground with logs"
-run = "docker compose up --build"
-
 [tasks.lint]
 description = "Run linters"
 run = [
+  "python scripts/setup_env.py",
   "uv sync --directory backend --all-groups",
-  "uv run --directory backend pre-commit install",
+  "bash -c 'if [ -z \"${CI:-}\" ]; then uv run --directory backend pre-commit install; fi'",
   "uv run --directory backend pre-commit run --all-files",
   "uv run --directory backend mypy",
   "npm --prefix frontend ci",
@@ -33,8 +36,10 @@ run = [
 [tasks.test]
 description = "Run backend and frontend tests"
 run = [
+  "python scripts/setup_env.py",
   "uv sync --directory backend --all-groups",
   "uv run --directory backend pytest -q",
   "npm --prefix frontend ci",
+  "npm --prefix frontend run test",
   "npm --prefix frontend run build",
 ]

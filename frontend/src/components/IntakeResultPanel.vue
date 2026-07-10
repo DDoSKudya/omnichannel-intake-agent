@@ -7,6 +7,7 @@ import { useI18n } from "@/composables/useI18n";
 import LocaleSurface from "@/components/LocaleSurface.vue";
 import type { IntakeResult } from "@/types/intake";
 import { listIntakeDetailFields } from "@/utils/intakeFields";
+import { formatRequestSummary } from "@/utils/requestSummary";
 import { channelIcon } from "@/utils/icons";
 
 const props = withDefaults(
@@ -20,6 +21,9 @@ const props = withDefaults(
 const { t } = useI18n();
 
 const extractedFields = computed(() => listIntakeDetailFields(props.result.details, t));
+const summaryText = computed(() =>
+  formatRequestSummary(props.result.summary, t, props.result.details),
+);
 const isConfirmed = computed(() => Boolean(props.result.id));
 const requestTypeLabel = computed(() => {
   const key = `requestTypes.${props.result.request_type.toLowerCase()}`;
@@ -62,7 +66,7 @@ const providerLabel = computed(() => {
         <dd>{{ field.value }}</dd>
       </div>
     </dl>
-    <p v-else class="result-summary">{{ result.summary }}</p>
+    <p v-else class="result-summary">{{ summaryText }}</p>
 
     <RouterLink v-if="isConfirmed" :to="`/requests/${result.id}`" class="result-link">
       {{ t("common.viewDetail") }}

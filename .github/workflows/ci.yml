@@ -10,19 +10,83 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint:
+  hooks:
+    name: pre-commit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
-      - run: mise run lint
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/uv
+            backend/.venv
+          key: uv-${{ runner.os }}-${{ hashFiles('backend/uv.lock') }}
+          restore-keys: |
+            uv-${{ runner.os }}-
+      - run: uv sync --directory backend --all-groups
+      - run: uv run --directory backend pre-commit run --all-files
 
-  test:
+  backend:
+    name: backend
     runs-on: ubuntu-latest
-    needs: lint
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: intake
+          POSTGRES_PASSWORD: intake
+          POSTGRES_DB: intake
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U intake -d intake"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/uv
+            backend/.venv
+          key: uv-${{ runner.os }}-${{ hashFiles('backend/uv.lock') }}
+          restore-keys: |
+            uv-${{ runner.os }}-
+      - run: python scripts/setup_env.py
+      - run: uv sync --directory backend --all-groups
+      - run: uv run --directory backend mypy
+      - name: Migrate and test
+        env:
+          DATABASE_URL: postgresql+psycopg://intake:intake@localhost:5432/intake
+        run: |
+          uv run --directory backend alembic upgrade head
+          uv run --directory backend pytest -q --strict-markers
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - uses: actions/cache@v4
+        with:
+          path: frontend/node_modules
+          key: npm-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend run typecheck
+      - run: npm --prefix frontend run test
+      - run: npm --prefix frontend run build
+
+  docker:
+    name: docker build
+    runs-on: ubuntu-latest
+    needs: [hooks, backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
       - run: cp .env.example .env
-      - run: mise run test
       - run: docker compose build

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   ChatBubbleLeftRightIcon,
   MicrophoneIcon,
@@ -23,6 +23,7 @@ import { fileExtension } from "@/utils/fileExtension";
 
 const props = defineProps<{
   turns: ChatTurn[];
+  sessionKey?: string | null;
   attachments?: DraftAttachment[];
   loading?: boolean;
   embedded?: boolean;
@@ -89,13 +90,53 @@ function closeAttachmentPreview() {
   previewAttachment.value = null;
 }
 
+async function scrollToBottom(smooth: boolean) {
+  await nextTick();
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const element = chatRef.value;
+      if (!element) {
+        return;
+      }
+      const top = element.scrollHeight;
+      if (smooth) {
+        element.scrollTo({ top, behavior: "smooth" });
+      } else {
+        element.scrollTop = top;
+      }
+    });
+  });
+}
+
 watch(
-  () => props.turns.length,
-  async () => {
-    await nextTick();
-    chatRef.value?.scrollTo({ top: chatRef.value.scrollHeight, behavior: "smooth" });
+  () => props.sessionKey,
+  () => {
+    void scrollToBottom(false);
   },
 );
+
+watch(
+  () => props.turns.length,
+  async (length, previousLength) => {
+    if (previousLength === undefined) {
+      return;
+    }
+    await scrollToBottom(length > previousLength);
+  },
+);
+
+watch(
+  () => props.loading,
+  async (isLoading, wasLoading) => {
+    if (wasLoading && !isLoading) {
+      await scrollToBottom(false);
+    }
+  },
+);
+
+onMounted(() => {
+  void scrollToBottom(false);
+});
 
 watch(draft, async () => {
   await nextTick();
@@ -196,7 +237,7 @@ function languageBadge(turn: ChatTurn): string | null {
 
 <template>
   <div class="voice-shell form-panel" :class="{ 'intake-embedded-form': embedded }">
-    <header class="form-panel-header">
+    <header v-if="!embedded" class="form-panel-header">
       <div class="intake-panel-heading">
         <span class="intake-channel-badge">
           <LocaleText k="intake.voiceTab" inline />
@@ -218,14 +259,18 @@ function languageBadge(turn: ChatTurn): string | null {
     <div class="intake-chat-frame">
       <div ref="chatRef" class="voice-thread">
         <div v-if="!turns.length && loading" class="voice-empty">
-          <span class="loading-spinner" aria-hidden="true" />
-          <LocaleText k="voice.emptyChat" tag="p" />
+          <div v-if="embedded" class="voice-typing" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
+          <span v-else class="loading-spinner" aria-hidden="true" />
         </div>
 
         <TransitionGroup name="bubble" tag="div" class="voice-messages">
           <div
-            v-for="(turn, index) in turns"
-            :key="`${turn.role}-${index}-${turn.message.slice(0, 12)}`"
+            v-for="turn in turns"
+            :key="turn.id"
             class="voice-bubble"
             :class="turn.role === 'user' ? 'voice-bubble-user' : 'voice-bubble-bot'"
           >
@@ -259,9 +304,17 @@ function languageBadge(turn: ChatTurn): string | null {
           </div>
         </TransitionGroup>
 
-        <div v-if="loading && turns.length" class="voice-typing" aria-hidden="true">
-          <span /><span /><span />
-        </div>
+        <Transition name="bubble">
+          <div
+            v-if="loading && turns.length"
+            class="voice-bubble voice-bubble-bot voice-typing-bubble"
+            aria-hidden="true"
+          >
+            <div class="voice-typing">
+              <span /><span /><span />
+            </div>
+          </div>
+        </Transition>
       </div>
     </div>
 
@@ -337,7 +390,7 @@ function languageBadge(turn: ChatTurn): string | null {
               :disabled="loading || dictating || composeLocked"
               @click="selectSpeechMode('ru-RU')"
             >
-              RU
+              {{ t("voice.speechRu") }}
             </button>
             <button
               type="button"
@@ -347,7 +400,7 @@ function languageBadge(turn: ChatTurn): string | null {
               :disabled="loading || dictating || composeLocked"
               @click="selectSpeechMode('en-US')"
             >
-              EN
+              {{ t("voice.speechEn") }}
             </button>
           </div>
 

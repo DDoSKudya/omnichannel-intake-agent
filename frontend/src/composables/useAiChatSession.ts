@@ -1,4 +1,4 @@
-import { computed, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 
 import { formatApiError } from "@/api/client";
 import { getRequest } from "@/api/requests";
@@ -6,6 +6,7 @@ import {
   confirmAiChatSession,
   createAiChatSession,
   deleteAiChatSession,
+  dismissAiChatPreview,
   getAiChatSession,
   listAiChatSessions,
   replyToAiChatSession,
@@ -14,22 +15,72 @@ import type { DraftAttachment } from "@/components/intake/IntakeDraftAttachments
 import { useAiChatClientKey } from "@/composables/useAiChatClientKey";
 import type { AppLocale } from "@/i18n";
 import type { IntakePreview, IntakeRequestDetail } from "@/types/intake";
-import type { AiChatSessionListItem, ChatTurn } from "@/types/aiChat";
+import type {
+  AiChatSessionDetail,
+  AiChatSessionListItem,
+  AiChatSessionReplyResponse,
+  ChatTurn,
+} from "@/types/aiChat";
+import { waitForLocalAgentTyping } from "@/utils/typingDelay";
+
+type SessionStatus = "active" | "pending_confirm" | "completed";
+
+type SessionState = {
+  turns: ChatTurn[];
+  status: SessionStatus;
+  dialogueStep: string | null;
+  preview: IntakePreview | null;
+  result: IntakeRequestDetail | null;
+  replying: boolean;
+  fetching: boolean;
+  hydrated: boolean;
+  resultModalOpen: boolean;
+};
+
+function createChatTurn(
+  partial: Pick<ChatTurn, "role" | "message"> &
+    Partial<Pick<ChatTurn, "id" | "detected_language" | "attachments">>,
+): ChatTurn {
+  return {
+    id: partial.id ?? crypto.randomUUID(),
+    role: partial.role,
+    message: partial.message,
+    detected_language: partial.detected_language ?? null,
+    attachments: partial.attachments ?? [],
+  };
+}
 
 function toChatTurns(
   turns: Array<{
     role: "bot" | "user";
     message: string;
+    created_at?: string;
     step_key?: string | null;
     attachments?: import("@/types/intake").IntakeAttachment[];
   }>,
 ): ChatTurn[] {
-  return turns.map((turn) => ({
-    role: turn.role,
-    message: turn.message,
-    detected_language: null,
-    attachments: turn.attachments ?? [],
-  }));
+  return turns.map((turn, index) =>
+    createChatTurn({
+      id: `${turn.created_at ?? "turn"}-${index}-${turn.role}`,
+      role: turn.role,
+      message: turn.message,
+      attachments: turn.attachments ?? [],
+    }),
+  );
+}
+
+function emptySessionState(): SessionState {
+  return {
+    turns: [],
+    status: "active",
+    dialogueStep: null,
+    preview: null,
+    result: null,
+    replying: false,
+    fetching: false,
+    hydrated: false,
+    resultModalOpen: false,
+  };
 }
 
 function isOpenSession(status: string): boolean {
@@ -43,23 +94,78 @@ function pickDefaultSessionId(items: AiChatSessionListItem[]): string | null {
   return items.find((item) => isOpenSession(item.status))?.session_id ?? items[0].session_id;
 }
 
+function isPendingSession(id: string | null): boolean {
+  return id !== null && id.startsWith("pending-");
+}
+
+function createPendingSessionId(): string {
+  return `pending-${crypto.randomUUID()}`;
+}
+
+function mapSessionStatus(status: AiChatSessionDetail["status"]): SessionStatus {
+  if (status === "completed") {
+    return "completed";
+  }
+  if (status === "pending_confirm") {
+    return "pending_confirm";
+  }
+  return "active";
+}
+
 export function useAiChatSession(getLocale: () => AppLocale) {
   const clientKey = useAiChatClientKey();
   const sessions = ref<AiChatSessionListItem[]>([]);
   const sessionId = ref<string | null>(null);
-  const turns = ref<ChatTurn[]>([]);
-  const status = ref<"idle" | "active" | "pending_confirm" | "completed">("idle");
-  const preview = ref<IntakePreview | null>(null);
-  const result = ref<IntakeRequestDetail | null>(null);
-  const loading = ref(false);
+  const sessionStates = reactive(new Map<string, SessionState>());
+  const inflightTickets = reactive(new Map<string, number>());
   const confirming = ref(false);
   const error = ref<string | null>(null);
   const initialized = ref(false);
-  const resultModalOpen = ref(false);
+  const deletingSessionId = ref<string | null>(null);
   const attachments = ref<DraftAttachment[]>([]);
   const attachmentsBySession = new Map<string, DraftAttachment[]>();
 
-  const pendingConfirm = computed(() => status.value === "pending_confirm" && preview.value !== null);
+  function ensureState(id: string): SessionState {
+    let state = sessionStates.get(id);
+    if (!state) {
+      state = emptySessionState();
+      sessionStates.set(id, state);
+    }
+    return state;
+  }
+
+  function nextTicket(sessionKey: string): number {
+    const ticket = (inflightTickets.get(sessionKey) ?? 0) + 1;
+    inflightTickets.set(sessionKey, ticket);
+    return ticket;
+  }
+
+  function isCurrentTicket(sessionKey: string, ticket: number): boolean {
+    return inflightTickets.get(sessionKey) === ticket;
+  }
+
+  const activeState = computed(() => {
+    const id = sessionId.value;
+    return id ? ensureState(id) : null;
+  });
+
+  const turns = computed(() => activeState.value?.turns ?? []);
+  const status = computed<"idle" | SessionStatus>(() => {
+    if (!sessionId.value) {
+      return "idle";
+    }
+    return activeState.value?.status ?? "active";
+  });
+  const preview = computed(() => activeState.value?.preview ?? null);
+  const result = computed(() => activeState.value?.result ?? null);
+  const resultModalOpen = computed(() => activeState.value?.resultModalOpen ?? false);
+  const replying = computed(() => activeState.value?.replying ?? false);
+  const chatBusy = computed(
+    () => Boolean(activeState.value?.replying || activeState.value?.fetching),
+  );
+  const pendingConfirm = computed(
+    () => status.value === "pending_confirm" && preview.value !== null,
+  );
   const modalResult = computed(() => result.value ?? preview.value);
 
   function stashAttachments(sessionKey: string) {
@@ -98,38 +204,101 @@ export function useAiChatSession(getLocale: () => AppLocale) {
     sessions.value = await listAiChatSessions(clientKey.value);
   }
 
+  async function applySessionDetail(id: string, detail: AiChatSessionDetail) {
+    const state = ensureState(id);
+    state.turns = toChatTurns(detail.turns);
+    state.status = mapSessionStatus(detail.status);
+    state.dialogueStep = detail.current_step;
+    state.preview = null;
+    state.result = null;
+    state.resultModalOpen = false;
+    state.hydrated = true;
+
+    if (detail.intake_request_id) {
+      state.result = await getRequest(detail.intake_request_id);
+    } else if (detail.status === "pending_confirm" && detail.intake_preview) {
+      state.preview = detail.intake_preview;
+      state.resultModalOpen = sessionId.value === id;
+    }
+  }
+
+  async function refreshSessionFromServer(id: string, { foreground = false } = {}) {
+    const state = ensureState(id);
+    if (foreground) {
+      state.fetching = true;
+    }
+    try {
+      const detail = await getAiChatSession(id);
+      await applySessionDetail(id, detail);
+    } catch (err) {
+      if (sessionId.value === id) {
+        error.value = formatApiError(err);
+      }
+    } finally {
+      ensureState(id).fetching = false;
+    }
+  }
+
   async function loadSession(id: string) {
     if (sessionId.value) {
       stashAttachments(sessionId.value);
     }
 
-    loading.value = true;
+    sessionId.value = id;
     error.value = null;
-    try {
-      const detail = await getAiChatSession(id);
-      sessionId.value = detail.session_id;
-      restoreAttachments(detail.session_id);
-      status.value =
-        detail.status === "completed"
-          ? "completed"
-          : detail.status === "pending_confirm"
-            ? "pending_confirm"
-            : "active";
-      turns.value = toChatTurns(detail.turns);
-      preview.value = null;
-      result.value = null;
-      resultModalOpen.value = false;
+    restoreAttachments(id);
 
-      if (detail.intake_request_id) {
-        result.value = await getRequest(detail.intake_request_id);
-      } else if (detail.status === "pending_confirm" && detail.intake_preview) {
-        preview.value = detail.intake_preview;
-        resultModalOpen.value = true;
+    const state = ensureState(id);
+    if (state.hydrated) {
+      if (state.status === "pending_confirm" && state.preview) {
+        state.resultModalOpen = true;
       }
-    } catch (err) {
-      error.value = formatApiError(err);
-    } finally {
-      loading.value = false;
+      void refreshSessionFromServer(id);
+      return;
+    }
+
+    await refreshSessionFromServer(id, { foreground: true });
+  }
+
+  function applyReplyResponse(sessionKey: string, response: AiChatSessionReplyResponse) {
+    const state = ensureState(sessionKey);
+
+    const lastTurn = state.turns[state.turns.length - 1];
+    if (lastTurn?.role === "user") {
+      if (response.user_message) {
+        lastTurn.message = response.user_message;
+      }
+      if (response.user_attachments?.length) {
+        lastTurn.attachments = response.user_attachments;
+      }
+    }
+
+    if (response.step) {
+      state.dialogueStep = response.step;
+    }
+
+    if (response.done && response.intake_preview) {
+      state.status = "pending_confirm";
+      state.preview = response.intake_preview;
+      state.resultModalOpen = sessionId.value === sessionKey;
+      if (response.bot_message) {
+        state.turns.push(
+          createChatTurn({
+            role: "bot",
+            message: response.bot_message,
+          }),
+        );
+      }
+      return;
+    }
+
+    if (response.bot_message) {
+      state.turns.push(
+        createChatTurn({
+          role: "bot",
+          message: response.bot_message,
+        }),
+      );
     }
   }
 
@@ -138,30 +307,70 @@ export function useAiChatSession(getLocale: () => AppLocale) {
       stashAttachments(sessionId.value);
     }
 
-    loading.value = true;
     error.value = null;
-    preview.value = null;
-    result.value = null;
-    resultModalOpen.value = false;
     clearAttachments();
+
+    const pendingId = createPendingSessionId();
+    const bootstrapTicket = nextTicket(pendingId);
+    const pendingState = ensureState(pendingId);
+    pendingState.turns = [];
+    pendingState.status = "active";
+    pendingState.dialogueStep = null;
+    pendingState.preview = null;
+    pendingState.result = null;
+    pendingState.resultModalOpen = false;
+    pendingState.replying = true;
+    pendingState.fetching = false;
+    pendingState.hydrated = true;
+
+    sessionId.value = pendingId;
+
     try {
+      const startedAt = Date.now();
       const response = await createAiChatSession(getLocale());
-      sessionId.value = response.session_id;
-      status.value = "active";
-      turns.value = [
-        {
+      if (!isCurrentTicket(pendingId, bootstrapTicket)) {
+        return;
+      }
+
+      const realId = response.session_id;
+      const realState = ensureState(realId);
+      realState.dialogueStep = response.step;
+      realState.status = "active";
+      realState.hydrated = true;
+      realState.replying = true;
+
+      await waitForLocalAgentTyping(response.step, startedAt);
+      if (!isCurrentTicket(pendingId, bootstrapTicket)) {
+        realState.replying = false;
+        sessionStates.delete(pendingId);
+        return;
+      }
+
+      realState.turns = [
+        createChatTurn({
           role: "bot",
           message: response.bot_message,
-        },
+        }),
       ];
-      await refreshSessions();
+      realState.replying = false;
+      sessionStates.delete(pendingId);
+
+      if (sessionId.value === pendingId) {
+        sessionId.value = realId;
+        restoreAttachments(realId);
+      }
+
+      void refreshSessions();
     } catch (err) {
-      status.value = "idle";
-      sessionId.value = null;
-      turns.value = [];
-      error.value = formatApiError(err);
+      sessionStates.delete(pendingId);
+      if (sessionId.value === pendingId) {
+        sessionId.value = null;
+        error.value = formatApiError(err);
+      }
     } finally {
-      loading.value = false;
+      if (isCurrentTicket(pendingId, bootstrapTicket)) {
+        pendingState.replying = false;
+      }
     }
   }
 
@@ -176,9 +385,6 @@ export function useAiChatSession(getLocale: () => AppLocale) {
   }
 
   async function activate() {
-    if (!initialized.value) {
-      loading.value = true;
-    }
     error.value = null;
     try {
       await refreshSessions();
@@ -186,8 +392,6 @@ export function useAiChatSession(getLocale: () => AppLocale) {
       await ensureDefaultSession();
     } catch (err) {
       error.value = formatApiError(err);
-    } finally {
-      loading.value = false;
     }
   }
 
@@ -203,11 +407,13 @@ export function useAiChatSession(getLocale: () => AppLocale) {
   }
 
   async function removeSession(id: string) {
-    loading.value = true;
+    deletingSessionId.value = id;
     error.value = null;
     try {
       await deleteAiChatSession(id);
       attachmentsBySession.delete(id);
+      sessionStates.delete(id);
+      inflightTickets.delete(id);
       await refreshSessions();
       if (sessionId.value === id) {
         const nextId = pickDefaultSessionId(sessions.value);
@@ -215,24 +421,36 @@ export function useAiChatSession(getLocale: () => AppLocale) {
           await loadSession(nextId);
         } else {
           sessionId.value = null;
-          turns.value = [];
-          status.value = "idle";
-          preview.value = null;
-          result.value = null;
-          resultModalOpen.value = false;
           clearAttachments();
         }
       }
     } catch (err) {
       error.value = formatApiError(err);
     } finally {
-      loading.value = false;
+      deletingSessionId.value = null;
     }
   }
 
   async function send(message: string) {
-    if (!sessionId.value || loading.value || status.value === "completed" || status.value === "pending_confirm") {
+    const requestSessionId = sessionId.value;
+    if (
+      !requestSessionId ||
+      isPendingSession(requestSessionId) ||
+      status.value === "completed"
+    ) {
       return;
+    }
+
+    const state = ensureState(requestSessionId);
+    if (state.replying || state.fetching) {
+      return;
+    }
+
+    if (state.status === "pending_confirm") {
+      await dismissPreview();
+      if (ensureState(requestSessionId).status !== "active") {
+        return;
+      }
     }
 
     const trimmed = message.trim();
@@ -241,55 +459,88 @@ export function useAiChatSession(getLocale: () => AppLocale) {
       return;
     }
 
-    loading.value = true;
-    error.value = null;
-    turns.value.push({
-      role: "user",
-      message: trimmed,
-      detected_language: null,
-      attachments: [],
-    });
+    const ticket = nextTicket(requestSessionId);
+    state.replying = true;
+    if (sessionId.value === requestSessionId) {
+      error.value = null;
+    }
 
-    try {
-      const response = await replyToAiChatSession(sessionId.value, trimmed, files);
-      const lastTurn = turns.value[turns.value.length - 1];
-      if (lastTurn.role === "user") {
-        if (response.user_message) {
-          lastTurn.message = response.user_message;
-        }
-        if (response.user_attachments?.length) {
-          lastTurn.attachments = response.user_attachments;
-        }
-      }
+    state.turns.push(
+      createChatTurn({
+        role: "user",
+        message: trimmed,
+      }),
+    );
 
+    if (sessionId.value === requestSessionId) {
       clearAttachments();
-      attachmentsBySession.delete(sessionId.value);
+      attachmentsBySession.delete(requestSessionId);
+    } else {
+      attachmentsBySession.delete(requestSessionId);
+    }
 
-      if (response.done && response.intake_preview) {
-        status.value = "pending_confirm";
-        preview.value = response.intake_preview;
-        resultModalOpen.value = true;
-        await refreshSessions();
+    const stepBeforeReply = state.dialogueStep;
+    try {
+      const startedAt = Date.now();
+      const response = await replyToAiChatSession(requestSessionId, trimmed, files);
+      if (!isCurrentTicket(requestSessionId, ticket)) {
         return;
       }
 
-      if (response.bot_message) {
-        turns.value.push({
-          role: "bot",
-          message: response.bot_message,
-        });
+      applyReplyResponse(requestSessionId, response);
+      await waitForLocalAgentTyping(stepBeforeReply, startedAt);
+      if (!isCurrentTicket(requestSessionId, ticket)) {
+        return;
       }
-      await refreshSessions();
+
+      void refreshSessions();
     } catch (err) {
-      turns.value = turns.value.slice(0, -1);
-      error.value = formatApiError(err);
+      if (!isCurrentTicket(requestSessionId, ticket)) {
+        return;
+      }
+      const failedState = ensureState(requestSessionId);
+      if (failedState.turns.at(-1)?.role === "user") {
+        failedState.turns = failedState.turns.slice(0, -1);
+      }
+      if (sessionId.value === requestSessionId) {
+        error.value = formatApiError(err);
+      }
     } finally {
-      loading.value = false;
+      if (isCurrentTicket(requestSessionId, ticket)) {
+        ensureState(requestSessionId).replying = false;
+      }
     }
   }
 
+  async function dismissPreview() {
+    const currentId = sessionId.value;
+    if (!currentId) {
+      return;
+    }
+
+    const state = ensureState(currentId);
+    state.resultModalOpen = false;
+
+    if (state.status === "pending_confirm") {
+      try {
+        const detail = await dismissAiChatPreview(currentId);
+        await applySessionDetail(currentId, detail);
+        await refreshSessions();
+        return;
+      } catch (err) {
+        error.value = formatApiError(err);
+        state.resultModalOpen = true;
+        return;
+      }
+    }
+
+    state.preview = null;
+    state.result = null;
+  }
+
   async function confirm() {
-    if (!sessionId.value || confirming.value || status.value !== "pending_confirm") {
+    const currentId = sessionId.value;
+    if (!currentId || confirming.value || status.value !== "pending_confirm") {
       return;
     }
 
@@ -298,36 +549,23 @@ export function useAiChatSession(getLocale: () => AppLocale) {
 
     try {
       const files = attachments.value.map((item) => item.file);
-      const response = await confirmAiChatSession(sessionId.value, files);
-      status.value = "completed";
-      result.value = response.intake_request;
-      preview.value = null;
-      resultModalOpen.value = false;
-      attachmentsBySession.delete(sessionId.value);
+      const response = await confirmAiChatSession(currentId, files);
+      const state = ensureState(currentId);
+      state.status = "completed";
+      state.result = response.intake_request;
+      state.preview = null;
+      state.resultModalOpen = false;
+      attachmentsBySession.delete(currentId);
       clearAttachments();
 
-      const detail = await getAiChatSession(sessionId.value);
-      turns.value = toChatTurns(detail.turns);
+      const detail = await getAiChatSession(currentId);
+      await applySessionDetail(currentId, detail);
 
       await refreshSessions();
     } catch (err) {
       error.value = formatApiError(err);
     } finally {
       confirming.value = false;
-    }
-  }
-
-  function dismissPreview() {
-    resultModalOpen.value = false;
-    if (result.value) {
-      preview.value = null;
-      result.value = null;
-    }
-  }
-
-  function openPreviewModal() {
-    if (modalResult.value) {
-      resultModalOpen.value = true;
     }
   }
 
@@ -341,7 +579,9 @@ export function useAiChatSession(getLocale: () => AppLocale) {
     result,
     modalResult,
     resultModalOpen,
-    loading,
+    deletingSessionId,
+    chatBusy,
+    replying,
     confirming,
     error,
     attachments,
@@ -355,6 +595,5 @@ export function useAiChatSession(getLocale: () => AppLocale) {
     addAttachments,
     removeAttachment,
     dismissPreview,
-    openPreviewModal,
   };
 }

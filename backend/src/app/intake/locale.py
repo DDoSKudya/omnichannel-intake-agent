@@ -16,7 +16,7 @@ def resolve_analysis_locale(collected: CollectedSlots, *texts: str) -> AnalysisL
     if raw.startswith("en"):
         return "en"
 
-    corpus = " ".join(texts) + " " + " ".join(collected.values())
+    corpus = " ".join((*texts, *collected.values()))
     if _CYRILLIC_RE.search(corpus):
         return "ru"
     return "en"

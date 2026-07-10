@@ -12,24 +12,27 @@ import type { Component } from "vue";
 
 import PageShell from "@/components/layout/PageShell.vue";
 import LocaleSurface from "@/components/LocaleSurface.vue";
-import { getSettings } from "@/api/settings";
+import { getSettings, testAiAnalysis } from "@/api/settings";
+import { formatApiError } from "@/api/client";
 import { useI18n } from "@/composables/useI18n";
 import { useSettings } from "@/composables/useSettings";
 import { useToast } from "@/composables/useToast";
 import type { AiProvider } from "@/types/settings";
-import { OPENAI_MODELS } from "@/types/settings";
 
-const HEALTH_POLL_MS = 30_000;
+const HEALTH_POLL_MS = 5_000;
 
 const { t } = useI18n();
 const toast = useToast();
-const { settings, loading, saving, error, load, save } = useSettings();
+const { settings, loading, saving, loadError, saveError, clearSaveError, load, save } = useSettings();
 
 const provider = ref<AiProvider>("rule_based");
 const fallback = ref(true);
 const openaiApiKey = ref("");
+const openaiBaseUrl = ref("https://api.openai.com");
 const openaiModel = ref("gpt-4o-mini");
 const openaiKeyTouched = ref(false);
+const testingAi = ref(false);
+const testAiMessage = ref<string | null>(null);
 
 let healthPollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -39,30 +42,86 @@ const providerOptions: { value: AiProvider; icon: Component }[] = [
   { value: "openai", icon: CloudIcon },
 ];
 
-const connectionItems = computed(() => {
+type ConnectionStatus = "ok" | "down" | "idle" | "loading";
+
+type ConnectionItem = {
+  id: "ollama" | "openai";
+  label: string;
+  status: ConnectionStatus;
+  badgeKey: string;
+  icon: Component;
+  desc: string;
+};
+
+function localizeProviderError(error: string | null): string | null {
+  if (!error) {
+    return null;
+  }
+  const known: Record<string, string> = {
+    "api key is invalid or expired": t("settings.providerErrors.apiInvalidKey"),
+    "api quota exceeded or rate limited": t("settings.providerErrors.apiQuota"),
+    "api is unreachable": t("settings.providerErrors.apiUnreachable"),
+    "openai api key is invalid or expired": t("settings.providerErrors.apiInvalidKey"),
+    "openai quota exceeded or rate limited": t("settings.providerErrors.apiQuota"),
+    "openai is unreachable": t("settings.providerErrors.apiUnreachable"),
+    "ollama is not reachable": t("settings.providerErrors.ollamaUnreachable"),
+  };
+  return known[error] ?? error;
+}
+
+const connectionItems = computed((): ConnectionItem[] => {
   if (!settings.value) {
     return [];
   }
-  return [
+  const ai = settings.value.ai;
+  const items: ConnectionItem[] = [
     {
       id: "ollama",
       label: t("settings.labels.ollama"),
-      available: settings.value.ai.ollama_available,
+      status: !ai.ollama_available
+        ? "down"
+        : ai.ollama_model_loaded
+          ? "ok"
+          : ai.provider === "ollama" && ai.ollama_available
+            ? "loading"
+            : "ok",
+      badgeKey:
+        !ai.ollama_available
+          ? "badges.notWorking"
+          : ai.ollama_model_loaded
+            ? "badges.modelLoaded"
+            : ai.provider === "ollama" && ai.ollama_available
+              ? "badges.modelLoading"
+              : "badges.available",
       icon: ServerStackIcon,
-      desc: t("settings.connectionsDesc.ollama"),
+      desc: !ai.ollama_available
+        ? localizeProviderError(ai.ollama_error) ?? t("settings.connectionsDesc.ollama")
+        : ai.ollama_model_loaded
+          ? t("settings.connectionsDesc.ollamaLoaded")
+          : ai.provider === "ollama"
+            ? t("settings.connectionsDesc.ollamaLoading")
+            : t("settings.connectionsDesc.ollama"),
     },
     {
       id: "openai",
       label: t("settings.labels.openai"),
-      available: settings.value.ai.openai_configured,
+      status: !ai.openai_configured ? "idle" : ai.openai_available ? "ok" : "down",
+      badgeKey: !ai.openai_configured
+        ? "badges.notConfigured"
+        : ai.openai_available
+          ? "badges.available"
+          : "badges.notWorking",
       icon: CloudIcon,
-      desc: t("settings.connectionsDesc.openai"),
+      desc: !ai.openai_configured
+        ? t("settings.connectionsDesc.openaiNotConfigured")
+        : localizeProviderError(ai.openai_error) ?? t("settings.connectionsDesc.openai"),
     },
   ];
+  return items;
 });
 
 const availableCount = computed(
-  () => connectionItems.value.filter((item) => item.available).length,
+  () => connectionItems.value.filter((item) => item.status === "ok" || item.status === "loading").length,
 );
 
 const dirty = computed(() => {
@@ -72,10 +131,19 @@ const dirty = computed(() => {
   return (
     provider.value !== settings.value.ai.provider ||
     fallback.value !== settings.value.ai.fallback_to_rule_based ||
+    openaiBaseUrl.value !== settings.value.ai.openai_base_url ||
     openaiModel.value !== settings.value.ai.openai_model ||
     openaiKeyTouched.value
   );
 });
+
+const canTestOpenAi = computed(
+  () =>
+    settings.value?.ai.provider === "openai" &&
+    settings.value.ai.openai_configured &&
+    !openaiKeyTouched.value &&
+    !dirty.value,
+);
 
 function syncFromSettings() {
   if (!settings.value) {
@@ -83,6 +151,7 @@ function syncFromSettings() {
   }
   provider.value = settings.value.ai.provider;
   fallback.value = settings.value.ai.fallback_to_rule_based;
+  openaiBaseUrl.value = settings.value.ai.openai_base_url;
   openaiModel.value = settings.value.ai.openai_model;
   openaiApiKey.value = "";
   openaiKeyTouched.value = false;
@@ -115,22 +184,106 @@ onUnmounted(() => {
   }
 });
 
-async function submit() {
-  await save({
-    provider: provider.value,
+function isProviderConfigError(message: string): boolean {
+  const lowered = message.toLowerCase();
+  return (
+    lowered.includes("openai provider requires") ||
+    lowered.includes("ollama is not available")
+  );
+}
+
+function buildSavePatch(targetProvider: AiProvider) {
+  return {
+    provider: targetProvider,
     fallback_to_rule_based: fallback.value,
+    openai_base_url: openaiBaseUrl.value,
     openai_model: openaiModel.value,
     ...(openaiKeyTouched.value ? { openai_api_key: openaiApiKey.value } : {}),
-  });
-  if (!error.value) {
+  };
+}
+
+async function fallbackToRuleBased(reason: string) {
+  provider.value = "rule_based";
+  const saved = await save(buildSavePatch("rule_based"));
+  if (saved) {
+    saveError.value = reason;
     openaiApiKey.value = "";
     openaiKeyTouched.value = false;
-    toast.success(t("toast.settingsSaved"));
+    await load();
+    toast.success(t("toast.providerFallbackRuleBased"));
+  }
+}
+
+async function submit() {
+  if (!settings.value) {
+    return;
+  }
+  const previousProvider = settings.value.ai.provider;
+
+  if (
+    provider.value === "openai" &&
+    !settings.value.ai.openai_configured &&
+    !openaiKeyTouched.value
+  ) {
+    await fallbackToRuleBased(t("settings.errors.openaiKeyRequired"));
+    return;
+  }
+
+  if (provider.value === "ollama" && !settings.value.ai.ollama_available) {
+    await fallbackToRuleBased(t("settings.errors.ollamaUnavailable"));
+    return;
+  }
+
+  const saved = await save(buildSavePatch(provider.value));
+  if (!saved && saveError.value && isProviderConfigError(saveError.value)) {
+    await fallbackToRuleBased(saveError.value);
+    return;
+  }
+
+  if (saved) {
+    openaiApiKey.value = "";
+    openaiKeyTouched.value = false;
+    await load();
+    if (provider.value === "ollama" && previousProvider !== "ollama") {
+      toast.success(t("toast.ollamaProviderOn"));
+    } else if (previousProvider === "ollama" && provider.value !== "ollama") {
+      toast.success(t("toast.ollamaProviderOff"));
+    } else {
+      toast.success(t("toast.settingsSaved"));
+    }
   }
 }
 
 function discardChanges() {
+  clearSaveError();
   syncFromSettings();
+}
+
+watch(provider, () => {
+  clearSaveError();
+  testAiMessage.value = null;
+});
+
+async function testOpenAiConnection() {
+  if (!canTestOpenAi.value || testingAi.value) {
+    return;
+  }
+  testingAi.value = true;
+  testAiMessage.value = null;
+  clearSaveError();
+  try {
+    const result = await testAiAnalysis();
+    testAiMessage.value = t("settings.testAiSuccess", {
+      type: result.request_type,
+      summary: result.summary,
+    });
+    toast.success(t("settings.testAiOk"));
+    await load();
+  } catch (err) {
+    saveError.value = formatApiError(err);
+  } finally {
+    testingAi.value = false;
+  }
 }
 </script>
 
@@ -143,20 +296,23 @@ function discardChanges() {
             {{ t("common.cancel") }}
           </button>
           <button type="submit" form="settings-form" class="btn-primary" :disabled="saving">
-            <ArrowPathIcon v-if="saving" class="icon-sm" aria-hidden="true" />
+            <ArrowPathIcon v-if="saving" class="icon-sm icon-spin" aria-hidden="true" />
             {{ saving ? t("settings.saving") : t("settings.save") }}
           </button>
         </div>
       </Transition>
     </template>
-    <div v-if="loading" class="loading-state">
+    <div v-if="loading && !settings" class="loading-state">
       <span class="loading-spinner" aria-hidden="true" />
       <p class="page-meta">{{ t("settings.loading") }}</p>
     </div>
 
-    <p v-else-if="error" class="alert-error">{{ error }}</p>
+    <p v-else-if="loadError && !settings" class="alert-error">{{ loadError }}</p>
 
-    <form v-else-if="settings" id="settings-form" class="settings-form-shell" @submit.prevent="submit">
+    <template v-else-if="settings">
+      <p v-if="saveError" class="alert-error settings-save-alert" role="alert">{{ saveError }}</p>
+
+      <form id="settings-form" class="settings-form-shell" @submit.prevent="submit">
       <LocaleSurface stretch inner-class="settings-layout">
       <aside class="settings-panel settings-status-panel">
         <header class="settings-panel-header">
@@ -187,7 +343,11 @@ function discardChanges() {
             >
               <span
                 class="settings-service-icon"
-                :class="item.available ? 'settings-service-icon-ok' : 'settings-service-icon-down'"
+                :class="{
+                  'settings-service-icon-ok': item.status === 'ok' || item.status === 'loading',
+                  'settings-service-icon-down': item.status === 'down',
+                  'settings-service-icon-idle': item.status === 'idle',
+                }"
               >
                 <component :is="item.icon" aria-hidden="true" />
               </span>
@@ -196,12 +356,21 @@ function discardChanges() {
                   <span class="settings-service-name">{{ item.label }}</span>
                   <span
                     class="settings-service-badge"
-                    :class="item.available ? 'settings-service-badge-ok' : 'settings-service-badge-down'"
+                    :class="{
+                      'settings-service-badge-ok': item.status === 'ok' || item.status === 'loading',
+                      'settings-service-badge-down': item.status === 'down',
+                      'settings-service-badge-idle': item.status === 'idle',
+                    }"
                   >
-                    {{ item.available ? t("badges.available") : t("badges.unavailable") }}
+                    {{ t(item.badgeKey) }}
                   </span>
                 </div>
-                <p class="settings-service-desc">{{ item.desc }}</p>
+                <p
+                  class="settings-service-desc"
+                  :class="{ 'settings-service-desc-error': item.status === 'down' }"
+                >
+                  {{ item.desc }}
+                </p>
               </div>
             </li>
           </ul>
@@ -233,7 +402,14 @@ function discardChanges() {
                 class="settings-choice-row"
                 :class="{ 'settings-choice-row-active': provider === option.value }"
               >
-                <input v-model="provider" class="sr-only" type="radio" :value="option.value" />
+                <input
+                  v-model="provider"
+                  class="sr-only"
+                  type="radio"
+                  name="ai-provider"
+                  :value="option.value"
+                  :disabled="saving"
+                />
                 <span class="settings-choice-icon">
                   <component :is="option.icon" class="icon-sm" aria-hidden="true" />
                 </span>
@@ -260,6 +436,18 @@ function discardChanges() {
             <Transition name="panel-rise">
               <div v-if="provider === 'openai'" class="settings-openai-block">
               <h3 class="settings-group-title">{{ t("settings.labels.openai") }}</h3>
+              <label class="settings-field-block" for="openai-base-url">
+                <span class="settings-field-label">{{ t("settings.openaiBaseUrl") }}</span>
+                <input
+                  id="openai-base-url"
+                  v-model="openaiBaseUrl"
+                  type="url"
+                  class="field field-input"
+                  autocomplete="off"
+                  :placeholder="t('settings.openaiBaseUrlPlaceholder')"
+                />
+                <span class="settings-field-hint">{{ t("settings.openaiBaseUrlHint") }}</span>
+              </label>
               <label class="settings-field-block" for="openai-api-key">
                 <span class="settings-field-label">{{ t("settings.openaiApiKey") }}</span>
                 <input
@@ -275,12 +463,26 @@ function discardChanges() {
               </label>
               <label class="settings-field-block" for="openai-model">
                 <span class="settings-field-label">{{ t("settings.openaiModel") }}</span>
-                <select id="openai-model" v-model="openaiModel" class="field field-select">
-                  <option v-for="model in OPENAI_MODELS" :key="model" :value="model">
-                    {{ model }}
-                  </option>
-                </select>
+                <input
+                  id="openai-model"
+                  v-model="openaiModel"
+                  type="text"
+                  class="field field-input"
+                  autocomplete="off"
+                  :placeholder="t('settings.openaiModelPlaceholder')"
+                />
+                <span class="settings-field-hint">{{ t("settings.openaiModelHint") }}</span>
               </label>
+              <p v-if="openaiKeyTouched" class="settings-field-hint">{{ t("settings.testAiSaveFirst") }}</p>
+              <button
+                type="button"
+                class="btn-ghost btn-sm settings-test-ai-btn"
+                :disabled="!canTestOpenAi || testingAi || saving"
+                @click="testOpenAiConnection"
+              >
+                {{ testingAi ? t("settings.testAiRunning") : t("settings.testAi") }}
+              </button>
+              <p v-if="testAiMessage" class="settings-test-ai-ok">{{ testAiMessage }}</p>
               </div>
             </Transition>
           </div>
@@ -288,5 +490,6 @@ function discardChanges() {
       </section>
       </LocaleSurface>
     </form>
+    </template>
   </PageShell>
 </template>

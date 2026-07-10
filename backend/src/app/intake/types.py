@@ -2,6 +2,20 @@ from typing import TypedDict, cast
 
 CollectedSlots = dict[str, str]
 
+_INTAKE_DETAIL_STRING_KEYS = (
+    "customer_name",
+    "company_name",
+    "city_or_region",
+    "contact",
+    "preferred_contact_method",
+    "callback_time",
+    "account_or_order_id",
+    "product_or_service",
+    "urgency",
+    "issue_started_when",
+    "issue_description",
+)
+
 
 class IntakeMetadata(TypedDict, total=False):
     voice_session_id: str
@@ -30,8 +44,7 @@ class SourcePayload(TypedDict, total=False):
 
 def _as_mapping(value: object) -> dict[str, object]:
     if not isinstance(value, dict):
-        msg = "must be a JSON object"
-        raise ValueError(msg)
+        raise ValueError("must be a JSON object")
     return value
 
 
@@ -57,3 +70,19 @@ def empty_intake_details() -> IntakeDetails:
 
 def empty_source_payload() -> SourcePayload:
     return {}
+
+
+def sanitize_intake_details(raw: object) -> IntakeDetails:
+    if not isinstance(raw, dict):
+        return {}
+    slots: dict[str, str | list[str]] = {}
+    for key in _INTAKE_DETAIL_STRING_KEYS:
+        value = raw.get(key)
+        if isinstance(value, str) and (stripped := value.strip()):
+            slots[key] = stripped
+    missing = raw.get("missing_fields")
+    if isinstance(missing, list):
+        fields = [item.strip() for item in missing if isinstance(item, str) and item.strip()]
+        if fields:
+            slots["missing_fields"] = fields
+    return cast(IntakeDetails, slots)

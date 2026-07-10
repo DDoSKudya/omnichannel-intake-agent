@@ -52,6 +52,13 @@ export function confirmAiChatSession(
   });
 }
 
+export function dismissAiChatPreview(sessionId: string): Promise<AiChatSessionDetail> {
+  return apiFetch<AiChatSessionDetail>(`/ai-chat/sessions/${sessionId}/dismiss-preview`, {
+    method: "POST",
+    headers: aiChatClientHeaders(),
+  });
+}
+
 export function replyToAiChatSession(
   sessionId: string,
   message: string,

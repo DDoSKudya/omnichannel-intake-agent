@@ -63,13 +63,36 @@
 
 .bubble-enter-active {
   transition:
-    opacity var(--motion-medium) var(--ease-emphasis),
-    transform var(--motion-medium) var(--ease-emphasis);
+    opacity 220ms var(--ease-emphasis),
+    transform 300ms var(--ease-emphasis);
 }
 
-.bubble-enter-from {
+.bubble-leave-active {
+  transition:
+    opacity 140ms var(--ease-soft),
+    transform 180ms var(--ease-soft);
+}
+
+.bubble-enter-from.voice-bubble-bot,
+.bubble-leave-to.voice-bubble-bot {
   opacity: 0;
-  transform: translateY(6px) scale(0.98);
+  transform: translateX(-0.75rem) translateY(0.4rem) scale(0.96);
+}
+
+.bubble-enter-from.voice-bubble-user,
+.bubble-leave-to.voice-bubble-user {
+  opacity: 0;
+  transform: translateX(0.75rem) translateY(0.4rem) scale(0.96);
+}
+
+.bubble-enter-to,
+.bubble-leave-from {
+  opacity: 1;
+  transform: translateX(0) translateY(0) scale(1);
+}
+
+.bubble-move {
+  transition: transform 300ms var(--ease-emphasis);
 }
 
 .card-pop-enter-active {

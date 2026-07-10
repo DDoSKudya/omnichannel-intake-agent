@@ -527,6 +527,11 @@ button.page-nav-card {
   animation: spin 0.7s linear infinite;
 }
 
+.icon-spin {
+  transform-origin: center;
+  animation: spin 0.7s linear infinite;
+}
+
 .empty-state {
   display: flex;
   flex-direction: column;

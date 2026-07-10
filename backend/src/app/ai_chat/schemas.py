@@ -4,7 +4,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.ai_chat.steps import DialogueStep
 from app.intake.schemas import (
     IntakeAttachmentRead,
     IntakePreview,
@@ -26,7 +25,7 @@ class VoiceSessionCreateResponse(BaseModel):
     session_id: UUID
     status: Literal["active"]
     bot_message: str
-    step: DialogueStep
+    step: str
 
 
 class VoiceReplyCreate(BaseModel):
@@ -48,7 +47,7 @@ class VoiceSessionReplyResponse(BaseModel):
     done: bool
     user_message: str | None = None
     bot_message: str | None = None
-    step: DialogueStep | None = None
+    step: str | None = None
     intake_preview: IntakePreview | None = None
     intake_request: IntakeRequestDetail | None = None
     user_attachments: list[IntakeAttachmentRead] = Field(default_factory=list)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { ChevronRightIcon } from "@heroicons/vue/24/outline";
 import { RouterLink } from "vue-router";
 
@@ -10,12 +11,17 @@ import LocaleText from "@/components/LocaleText.vue";
 import { useI18n } from "@/composables/useI18n";
 import type { IntakeRequestListItem } from "@/types/intake";
 import { channelIcon } from "@/utils/icons";
+import { formatRequestSummary } from "@/utils/requestSummary";
 
-defineProps<{
+const props = defineProps<{
   item: IntakeRequestListItem;
 }>();
 
-const { formatDate } = useI18n();
+const { formatDate, t } = useI18n();
+
+const summaryText = computed(() =>
+  formatRequestSummary(props.item.summary, t, props.item.details),
+);
 </script>
 
 <template>
@@ -35,7 +41,7 @@ const { formatDate } = useI18n();
         <RequestTypeBadge :request-type="item.request_type" />
         <AttachmentsBadge v-if="item.attachment_count > 0" :count="item.attachment_count" />
       </div>
-      <p class="request-card-summary">{{ item.summary }}</p>
+      <p class="request-card-summary">{{ summaryText }}</p>
       <div class="request-card-footer">
         <p class="request-card-meta">{{ formatDate(item.created_at) }}</p>
         <span class="request-card-open">

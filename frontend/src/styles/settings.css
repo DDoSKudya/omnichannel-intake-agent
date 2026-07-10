@@ -5,6 +5,21 @@
   flex-direction: column;
 }
 
+.settings-save-alert {
+  margin-bottom: 0.75rem;
+  flex-shrink: 0;
+}
+
+.settings-test-ai-btn {
+  margin-top: 0.5rem;
+}
+
+.settings-test-ai-ok {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--color-success, #16a34a);
+}
+
 .settings-form-shell .locale-surface {
   display: flex;
   min-height: 0;
@@ -180,6 +195,11 @@
   color: var(--color-text-secondary);
 }
 
+.settings-service-icon-idle {
+  background: var(--color-muted-soft);
+  color: var(--color-text-tertiary);
+}
+
 .settings-service-body {
   display: flex;
   min-width: 0;
@@ -219,11 +239,20 @@
   color: var(--color-text-secondary);
 }
 
+.settings-service-badge-idle {
+  background: var(--color-muted-soft);
+  color: var(--color-text-tertiary);
+}
+
 .settings-service-desc {
   margin: 0;
   font-size: 0.75rem;
   line-height: 1.45;
   color: var(--color-text-secondary);
+}
+
+.settings-service-desc-error {
+  color: var(--color-danger);
 }
 
 .settings-config-body {

@@ -16,6 +16,7 @@ from app.intake.schemas import (
     IntakeRequestListItem,
     RequestStatus,
 )
+from app.intake.types import empty_intake_details
 
 
 def save_intake_request(row: IntakeRequest) -> IntakeRequest:
@@ -89,6 +90,7 @@ def list_intake_request_items(
             channel=cast(Channel, row.channel),
             request_type=row.request_type,
             summary=row.summary,
+            details=row.details or empty_intake_details(),
             needs_human=row.needs_human,
             status=cast(RequestStatus, row.status),
             attachment_count=counts.get(row.id, 0),

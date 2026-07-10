@@ -19,7 +19,7 @@ def test_initial_step_prompts_for_name() -> None:
 def test_russian_locale_prompt() -> None:
     collected = with_session_locale({}, "ru")
     message = get_bot_message("ask_name", collected=collected, seed="session-1")
-    assert any(word in message.lower() for word in ("здравствуйте", "добрый", "имя"))
+    assert any(word in message.lower() for word in ("клиент", "заявк", "имя"))
 
 
 def test_session_locale_detects_cyrillic_without_locale_key() -> None:

@@ -14,11 +14,14 @@ from app.ai_chat.service import (
     VoiceSessionCompletedError,
     VoiceSessionNotFoundError,
     VoiceSessionNotPendingConfirmError,
+    VoiceSessionNotReadyError,
     VoiceSessionPendingConfirmError,
     confirm_voice_session,
     create_voice_session,
+    dismiss_voice_session_preview,
     get_voice_session_detail,
     list_voice_sessions,
+    prepare_voice_session,
     remove_voice_session,
     reply_to_voice_session,
 )
@@ -30,7 +33,8 @@ def _raise_voice_http_error(
     exc: VoiceSessionNotFoundError
     | VoiceSessionCompletedError
     | VoiceSessionPendingConfirmError
-    | VoiceSessionNotPendingConfirmError,
+    | VoiceSessionNotPendingConfirmError
+    | VoiceSessionNotReadyError,
 ) -> NoReturn:
     match exc:
         case VoiceSessionNotFoundError():
@@ -53,6 +57,27 @@ def _raise_voice_http_error(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="session already completed",
             ) from None
+        case VoiceSessionNotReadyError():
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from None
+
+
+@router.post(
+    "/ai-chat/sessions/{session_id}/prepare",
+    response_model=VoiceSessionReplyResponse,
+)
+def post_voice_prepare(session_id: UUID) -> VoiceSessionReplyResponse:
+    try:
+        return prepare_voice_session(session_id)
+    except (
+        VoiceSessionNotFoundError,
+        VoiceSessionCompletedError,
+        VoiceSessionPendingConfirmError,
+        VoiceSessionNotReadyError,
+    ) as exc:
+        _raise_voice_http_error(exc)
 
 
 @router.post(
@@ -102,6 +127,17 @@ async def post_voice_reply(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=detail,
         ) from None
+
+
+@router.post(
+    "/ai-chat/sessions/{session_id}/dismiss-preview",
+    response_model=VoiceSessionDetail,
+)
+def post_voice_dismiss_preview(session_id: UUID) -> VoiceSessionDetail:
+    try:
+        return dismiss_voice_session_preview(session_id)
+    except (VoiceSessionNotFoundError, VoiceSessionCompletedError) as exc:
+        _raise_voice_http_error(exc)
 
 
 @router.post(

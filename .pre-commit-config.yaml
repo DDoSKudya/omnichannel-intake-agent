@@ -1,4 +1,22 @@
+default_language_version:
+  python: python3.12
+
 repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-yaml
+        args: [--unsafe] # docker-compose ${VAR} placeholders
+      - id: check-json
+      - id: check-toml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: check-added-large-files
+        args: [--maxkb=512]
+      - id: detect-private-key
+
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.15.20
     hooks:
@@ -7,3 +25,12 @@ repos:
         files: ^backend/
       - id: ruff-format
         files: ^backend/
+
+  - repo: local
+    hooks:
+      - id: forbid-sensitive-files
+        name: forbid .env and uploads
+        entry: scripts/pre_commit_forbid_sensitive.sh
+        language: system
+        pass_filenames: false
+        always_run: true

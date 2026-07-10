@@ -53,6 +53,7 @@ export type IntakeRequestListItem = {
   channel: Channel;
   request_type: string;
   summary: string;
+  details?: IntakeDetails;
   needs_human: boolean;
   status: RequestStatus;
   attachment_count: number;
