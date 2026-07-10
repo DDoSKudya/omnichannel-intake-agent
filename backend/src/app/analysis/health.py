@@ -12,7 +12,3 @@ def _http_ok(url: str) -> bool:
 
 def check_ollama_available(base_url: str) -> bool:
     return _http_ok(f"{base_url.rstrip('/')}/api/tags")
-
-
-def check_kokoro_available(base_url: str) -> bool:
-    return _http_ok(f"{base_url.rstrip('/')}/health")

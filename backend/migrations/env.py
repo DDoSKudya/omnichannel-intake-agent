@@ -3,9 +3,10 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+import app.ai_chat.models  # noqa: F401
+import app.intake.attachment_models  # noqa: F401
 import app.intake.models  # noqa: F401
 import app.settings.models  # noqa: F401
-import app.voice_channel.models  # noqa: F401
 from app.core.config import settings
 from app.core.models import Base
 

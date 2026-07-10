@@ -12,7 +12,9 @@ SYSTEM_PROMPT = (
     "Return only valid JSON with keys: request_type, summary, details, needs_human. "
     "request_type must be one of: billing, support, sales, general, unknown. "
     "summary is a short English sentence. "
-    "details may include customer_name, contact, issue_description, callback_time."
+    "details may include customer_name, company_name, city_or_region, contact, "
+    "preferred_contact_method, callback_time, account_or_order_id, product_or_service, "
+    "urgency, issue_started_when, issue_description."
 )
 
 

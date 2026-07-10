@@ -6,25 +6,33 @@ from app.settings.schemas import AiProvider, coerce_ai_provider
 
 AI_PROVIDER_KEY = "ai.provider"
 AI_FALLBACK_KEY = "ai.fallback_to_rule_based"
-TTS_ENABLED_KEY = "tts.enabled"
+OPENAI_API_KEY_SETTING = "ai.openai_api_key"
+OPENAI_MODEL_KEY = "ai.openai_model"
 
 
 @dataclass(frozen=True, slots=True)
 class RuntimeSettings:
     ai_provider: AiProvider
     ai_fallback_to_rule_based: bool
-    tts_enabled: bool
     ollama_base_url: str
     ollama_model: str
     openai_api_key: str
     openai_model: str
-    kokoro_base_url: str
 
 
 def get_runtime_settings() -> RuntimeSettings:
     provider = get_setting(AI_PROVIDER_KEY)
     fallback = get_setting(AI_FALLBACK_KEY)
-    tts_enabled = get_setting(TTS_ENABLED_KEY)
+    openai_key = get_setting(OPENAI_API_KEY_SETTING)
+    openai_model = get_setting(OPENAI_MODEL_KEY)
+
+    resolved_openai_key = env_settings.openai_api_key
+    if openai_key is not None:
+        resolved_openai_key = str(openai_key)
+
+    resolved_openai_model = env_settings.openai_model
+    if openai_model is not None:
+        resolved_openai_model = str(openai_model)
 
     return RuntimeSettings(
         ai_provider=coerce_ai_provider(
@@ -33,10 +41,8 @@ def get_runtime_settings() -> RuntimeSettings:
         ai_fallback_to_rule_based=(
             env_settings.ai_fallback_to_rule_based if fallback is None else bool(fallback)
         ),
-        tts_enabled=env_settings.tts_enabled if tts_enabled is None else bool(tts_enabled),
         ollama_base_url=env_settings.ollama_base_url,
         ollama_model=env_settings.ollama_model,
-        openai_api_key=env_settings.openai_api_key,
-        openai_model=env_settings.openai_model,
-        kokoro_base_url=env_settings.kokoro_base_url,
+        openai_api_key=resolved_openai_key,
+        openai_model=resolved_openai_model,
     )

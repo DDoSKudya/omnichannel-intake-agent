@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,12 +16,18 @@ class Settings(BaseSettings):
     ollama_model: str = "llama3.2:3b"
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
-    tts_enabled: bool = False
-    kokoro_base_url: str = "http://localhost:8880"
+    upload_dir: str = "data/uploads"
+    max_upload_bytes: int = 10 * 1024 * 1024
 
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def upload_path(self) -> Path:
+        path = Path(self.upload_dir)
+        path.mkdir(parents=True, exist_ok=True)
+        return path
 
 
 settings = Settings()

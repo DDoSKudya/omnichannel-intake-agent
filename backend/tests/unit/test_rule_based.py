@@ -57,6 +57,41 @@ def test_rule_based_marks_billing_as_needs_human() -> None:
     assert result.needs_human is True
 
 
+def test_rule_based_summary_in_russian_with_locale() -> None:
+    result = analyze_rule_based(
+        "",
+        {
+            "__locale": "ru",
+            "issue_description": "Оплатил, но услуга не указана",
+            "contact": "+79649150935",
+        },
+    )
+
+    assert result.summary == (
+        "Клиент сообщает: Оплатил, но услуга не указана. Контакт: +79649150935."
+    )
+
+
+def test_rule_based_summary_in_russian_from_cyrillic() -> None:
+    result = analyze_rule_based(
+        "",
+        {
+            "issue_description": "Не работает интернет",
+            "contact": "+79649150935",
+        },
+    )
+
+    assert "Клиент сообщает" in result.summary
+    assert "Контакт:" in result.summary
+    assert "Customer reports" not in result.summary
+
+
+def test_rule_based_classifies_russian_billing() -> None:
+    result = analyze_rule_based("Оплатил дважды за подписку", {})
+
+    assert result.request_type == "billing"
+
+
 def test_rule_based_uses_collected_voice_slots() -> None:
     result = analyze_rule_based(
         "",

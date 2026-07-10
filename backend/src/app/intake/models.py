@@ -12,7 +12,8 @@ from app.core.models import Base
 from app.intake.types import IntakeDetails, SourcePayload
 
 if TYPE_CHECKING:
-    from app.voice_channel.models import VoiceSession
+    from app.ai_chat.models import VoiceSession
+    from app.intake.attachment_models import IntakeAttachment
 
 
 class IntakeRequest(Base):
@@ -34,7 +35,9 @@ class IntakeRequest(Base):
         JSONB, nullable=False, insert_default=dict
     )
     analysis_provider: Mapped[str] = mapped_column(String(32), nullable=False)
-    status: Mapped[str] = mapped_column(String(32), nullable=False, default="completed")
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="open", server_default="open"
+    )
     voice_session_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("voice_sessions.id", ondelete="SET NULL"),
@@ -54,4 +57,10 @@ class IntakeRequest(Base):
         "VoiceSession",
         foreign_keys=[voice_session_id],
         uselist=False,
+    )
+    attachments: Mapped[list[IntakeAttachment]] = relationship(
+        "IntakeAttachment",
+        back_populates="intake_request",
+        order_by="IntakeAttachment.created_at",
+        cascade="all, delete-orphan",
     )

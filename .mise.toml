@@ -8,8 +8,8 @@ description = "Start stack in background"
 run = "docker compose up -d --build"
 
 [tasks.dev-full]
-description = "Start core stack with AI and TTS profiles"
-run = "docker compose --profile ai --profile tts up --build"
+description = "Start core stack with AI profile"
+run = "docker compose --profile ai up --build"
 
 [tasks.down]
 description = "Stop stack"

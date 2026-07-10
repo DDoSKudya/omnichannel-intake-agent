@@ -13,12 +13,10 @@ def _runtime(*, provider: AiProvider = "ollama", fallback: bool = True) -> Runti
     return RuntimeSettings(
         ai_provider=provider,
         ai_fallback_to_rule_based=fallback,
-        tts_enabled=False,
         ollama_base_url="http://ollama:11434",
         ollama_model="llama3.2:3b",
         openai_api_key="",
         openai_model="gpt-4o-mini",
-        kokoro_base_url="http://kokoro:8880",
     )
 
 

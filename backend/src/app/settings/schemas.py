@@ -4,6 +4,13 @@ from pydantic import BaseModel, Field
 
 AiProvider = Literal["rule_based", "ollama", "openai"]
 
+OPENAI_MODELS = (
+    "gpt-4o-mini",
+    "gpt-4o",
+    "gpt-4.1-mini",
+    "gpt-4.1",
+)
+
 
 def coerce_ai_provider(value: str) -> AiProvider:
     match value:
@@ -18,30 +25,22 @@ class AiSettingsView(BaseModel):
     fallback_to_rule_based: bool
     ollama_available: bool
     openai_configured: bool
-
-
-class TtsSettingsView(BaseModel):
-    enabled: bool
-    kokoro_available: bool
+    openai_model: str
 
 
 class SettingsView(BaseModel):
     ai: AiSettingsView
-    tts: TtsSettingsView
 
 
 class AiSettingsPatch(BaseModel):
     provider: AiProvider | None = None
     fallback_to_rule_based: bool | None = None
-
-
-class TtsSettingsPatch(BaseModel):
-    enabled: bool | None = None
+    openai_api_key: str | None = None
+    openai_model: str | None = None
 
 
 class SettingsPatch(BaseModel):
     ai: AiSettingsPatch | None = None
-    tts: TtsSettingsPatch | None = None
 
 
 class TestAiResponse(BaseModel):
@@ -49,11 +48,6 @@ class TestAiResponse(BaseModel):
     request_type: str
     summary: str
     needs_human: bool
-
-
-class TestTtsResponse(BaseModel):
-    audio_url: str | None = None
-    error: str | None = None
 
 
 class TestAiRequest(BaseModel):

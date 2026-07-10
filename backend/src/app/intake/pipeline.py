@@ -4,11 +4,29 @@ from app.analysis.factory import get_analyzer
 from app.analysis.schemas import AnalyzerFn
 from app.intake.models import IntakeRequest
 from app.intake.repository import save_intake_request
-from app.intake.schemas import IntakeInput
+from app.intake.schemas import IntakeInput, IntakePreview
 from app.intake.types import IntakeMetadata, SourcePayload
 from app.settings.runtime import get_runtime_settings
 
 _VOICE_TEXT_SLOTS = ("issue_description", "customer_name", "contact")
+
+
+def preview_intake_pipeline(
+    intake_input: IntakeInput,
+    *,
+    analyzer: AnalyzerFn | None = None,
+) -> IntakePreview:
+    analyzer_fn = analyzer or get_analyzer(get_runtime_settings())
+    normalized_text = _normalize_text(intake_input)
+    analysis = analyzer_fn(normalized_text, intake_input.collected)
+    return IntakePreview(
+        channel=intake_input.channel,
+        request_type=analysis.request_type,
+        summary=analysis.summary,
+        details=analysis.details,
+        needs_human=analysis.needs_human,
+        analysis_provider=analysis.provider,
+    )
 
 
 def run_intake_pipeline(
@@ -29,6 +47,7 @@ def run_intake_pipeline(
             needs_human=analysis.needs_human,
             source_payload=_build_source_payload(intake_input),
             analysis_provider=analysis.provider,
+            status="open",
             voice_session_id=_parse_voice_session_id(intake_input.metadata),
         )
     )
