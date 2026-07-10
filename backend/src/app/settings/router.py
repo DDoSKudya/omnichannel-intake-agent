@@ -7,14 +7,12 @@ from app.settings.schemas import (
     SettingsView,
     TestAiRequest,
     TestAiResponse,
-    TestTtsResponse,
 )
 from app.settings.service import (
     AiProviderError,
     SettingsValidationError,
     get_settings_view,
     test_ai_analysis,
-    test_tts_synthesis,
     update_settings,
 )
 
@@ -56,8 +54,3 @@ def post_test_ai(body: TestAiRequest) -> TestAiResponse:
         return test_ai_analysis(body)
     except AiProviderError as exc:
         _raise_settings_http_error(exc)
-
-
-@router.post("/settings/test-tts", response_model=TestTtsResponse)
-def post_test_tts() -> TestTtsResponse:
-    return test_tts_synthesis()

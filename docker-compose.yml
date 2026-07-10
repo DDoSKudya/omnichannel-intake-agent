@@ -29,8 +29,6 @@ services:
       OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:3b}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
-      TTS_ENABLED: ${TTS_ENABLED}
-      KOKORO_BASE_URL: ${KOKORO_BASE_URL}
     volumes:
       - ./backend:/app
     command: >
@@ -79,17 +77,6 @@ services:
       - "11434"
     healthcheck:
       test: ["CMD-SHELL", "ollama list || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-
-  kokoro:
-    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest
-    profiles: ["tts"]
-    expose:
-      - "8880"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:8880/health"]
       interval: 15s
       timeout: 5s
       retries: 5

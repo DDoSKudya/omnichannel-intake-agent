@@ -43,6 +43,7 @@ def test_intake_request_detail_rejects_non_object_details() -> None:
             summary="Summary",
             details=["not", "an", "object"],  # type: ignore[arg-type]
             needs_human=False,
+            status="open",
             analysis_provider="rule_based",
             source_payload={},
             created_at=datetime(2026, 7, 9, 12, 0, tzinfo=UTC),

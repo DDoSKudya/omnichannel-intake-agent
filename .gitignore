@@ -31,6 +31,9 @@ frontend/dist/
 logs/
 *.log
 
+# Uploads
+data/uploads/
+
 # OS
 .DS_Store
 Thumbs.db

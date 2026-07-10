@@ -9,9 +9,16 @@ class IntakeMetadata(TypedDict, total=False):
 
 class IntakeDetails(TypedDict, total=False):
     customer_name: str
+    company_name: str
+    city_or_region: str
     contact: str
-    issue_description: str
+    preferred_contact_method: str
     callback_time: str
+    account_or_order_id: str
+    product_or_service: str
+    urgency: str
+    issue_started_when: str
+    issue_description: str
     missing_fields: list[str]
 
 

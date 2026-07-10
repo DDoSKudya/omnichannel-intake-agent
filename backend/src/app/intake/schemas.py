@@ -18,6 +18,7 @@ from app.intake.types import (
     require_source_payload,
 )
 
+RequestStatus = Literal["open", "completed"]
 Channel = Literal["text", "voice"]
 VoiceRole = Literal["bot", "user"]
 
@@ -58,6 +59,28 @@ class VoiceTurnRead(BaseModel):
     message: str
     created_at: datetime
     step_key: str | None = None
+    attachments: list["IntakeAttachmentRead"] = Field(default_factory=list)
+
+
+class IntakeAttachmentRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    original_filename: str
+    content_type: str
+    size_bytes: int
+    is_image: bool
+    download_url: str
+    created_at: datetime
+
+
+class IntakePreview(BaseModel):
+    channel: Channel
+    request_type: str
+    summary: str
+    details: IntakeDetailsField = Field(default_factory=empty_intake_details)
+    needs_human: bool
+    analysis_provider: str = "rule_based"
 
 
 class IntakeRequestListItem(BaseModel):
@@ -68,7 +91,13 @@ class IntakeRequestListItem(BaseModel):
     request_type: str
     summary: str
     needs_human: bool
+    status: RequestStatus
+    attachment_count: int = 0
     created_at: datetime
+
+
+class IntakeRequestStatusPatch(BaseModel):
+    status: RequestStatus
 
 
 class IntakeRequestDetail(BaseModel):
@@ -80,10 +109,12 @@ class IntakeRequestDetail(BaseModel):
     summary: str
     details: IntakeDetailsField
     needs_human: bool
+    status: RequestStatus
     analysis_provider: str
     source_payload: SourcePayloadField
     voice_session_id: UUID | None = None
     voice_turns: list[VoiceTurnRead] = Field(default_factory=list)
+    attachments: list[IntakeAttachmentRead] = Field(default_factory=list)
     created_at: datetime
 
 

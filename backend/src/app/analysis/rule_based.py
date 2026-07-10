@@ -1,6 +1,8 @@
 import re
+from typing import Literal
 
 from app.analysis.schemas import AnalysisResult
+from app.intake.locale import AnalysisLocale, resolve_analysis_locale
 from app.intake.types import CollectedSlots, IntakeDetails
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w.-]+\.\w+")
@@ -12,7 +14,22 @@ NAME_RE = re.compile(
 
 _TYPE_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
     (
-        ("billing", "charge", "charged", "payment", "invoice", "refund", "duplicate"),
+        (
+            "billing",
+            "charge",
+            "charged",
+            "payment",
+            "invoice",
+            "refund",
+            "duplicate",
+            "оплат",
+            "платёж",
+            "платеж",
+            "счёт",
+            "счет",
+            "возврат",
+            "дублир",
+        ),
         "billing",
     ),
     (
@@ -25,10 +42,29 @@ _TYPE_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
             "device",
             "error",
             "connect",
+            "не работает",
+            "проблем",
+            "ошибк",
+            "сломал",
+            "устройств",
         ),
         "support",
     ),
-    (("buy", "purchase", "price", "quote", "sales", "subscription"), "sales"),
+    (
+        (
+            "buy",
+            "purchase",
+            "price",
+            "quote",
+            "sales",
+            "subscription",
+            "купить",
+            "покуп",
+            "цен",
+            "подписк",
+        ),
+        "sales",
+    ),
 )
 _NEEDS_HUMAN_TYPES = frozenset({"billing", "support", "unknown"})
 
@@ -38,14 +74,9 @@ def analyze_rule_based(text: str, collected: CollectedSlots) -> AnalysisResult:
     contact = _extract_contact(text, collected)
     customer_name = _extract_customer_name(text, collected)
     issue = _issue_text(text, collected)
-    callback_time = collected.get("callback_time", "").strip()
-    details = _build_details(
-        customer_name=customer_name,
-        contact=contact,
-        issue=issue,
-        callback_time=callback_time,
-    )
-    summary = _build_summary(issue, contact)
+    details = _build_details(collected, customer_name=customer_name, contact=contact, issue=issue)
+    locale = resolve_analysis_locale(collected, text)
+    summary = _build_summary(issue, contact, locale)
 
     return AnalysisResult(
         request_type=request_type,
@@ -88,12 +119,33 @@ def _issue_text(text: str, collected: CollectedSlots) -> str:
     return text.strip()
 
 
+DetailSlotKey = Literal[
+    "company_name",
+    "city_or_region",
+    "preferred_contact_method",
+    "account_or_order_id",
+    "product_or_service",
+    "urgency",
+    "issue_started_when",
+]
+
+_DETAIL_SLOT_KEYS: tuple[DetailSlotKey, ...] = (
+    "company_name",
+    "city_or_region",
+    "preferred_contact_method",
+    "account_or_order_id",
+    "product_or_service",
+    "urgency",
+    "issue_started_when",
+)
+
+
 def _build_details(
+    collected: CollectedSlots,
     *,
     customer_name: str | None,
     contact: str | None,
     issue: str,
-    callback_time: str,
 ) -> IntakeDetails:
     details: IntakeDetails = {}
 
@@ -103,8 +155,14 @@ def _build_details(
         details["contact"] = contact
     if issue:
         details["issue_description"] = issue
+
+    callback_time = collected.get("callback_time", "").strip()
     if callback_time:
         details["callback_time"] = callback_time
+
+    for key in _DETAIL_SLOT_KEYS:
+        if value := collected.get(key, "").strip():
+            details[key] = value
 
     missing_fields = [
         field
@@ -120,7 +178,13 @@ def _build_details(
     return details
 
 
-def _build_summary(issue: str, contact: str | None) -> str:
+def _build_summary(issue: str, contact: str | None, locale: AnalysisLocale) -> str:
+    if locale == "ru":
+        issue_part = issue if issue else "о проблеме"
+        if contact:
+            return f"Клиент сообщает: {issue_part}. Контакт: {contact}."
+        return f"Клиент сообщает: {issue_part}."
+
     issue_part = issue if issue else "an issue"
     if contact:
         return f"Customer reports {issue_part}. Contact: {contact}."

@@ -1,11 +1,12 @@
 from app.analysis.errors import ANALYZER_ERRORS
 from app.analysis.factory import get_analyzer
-from app.analysis.health import check_kokoro_available, check_ollama_available
+from app.analysis.health import check_ollama_available
 from app.settings.repository import upsert_setting
 from app.settings.runtime import (
     AI_FALLBACK_KEY,
     AI_PROVIDER_KEY,
-    TTS_ENABLED_KEY,
+    OPENAI_API_KEY_SETTING,
+    OPENAI_MODEL_KEY,
     RuntimeSettings,
     get_runtime_settings,
 )
@@ -16,10 +17,7 @@ from app.settings.schemas import (
     SettingsView,
     TestAiRequest,
     TestAiResponse,
-    TestTtsResponse,
-    TtsSettingsView,
 )
-from app.tts.factory import synthesize_speech
 
 
 class SettingsValidationError(ValueError): ...
@@ -33,17 +31,21 @@ def get_settings_view() -> SettingsView:
 
 
 def update_settings(patch: SettingsPatch) -> SettingsView:
-    runtime = get_runtime_settings()
-
     if patch.ai is not None:
+        if patch.ai.openai_api_key is not None:
+            key = patch.ai.openai_api_key.strip()
+            upsert_setting(OPENAI_API_KEY_SETTING, key)
+        if patch.ai.openai_model is not None:
+            model = patch.ai.openai_model.strip()
+            if not model:
+                msg = "openai model must not be empty"
+                raise SettingsValidationError(msg)
+            upsert_setting(OPENAI_MODEL_KEY, model)
         if patch.ai.provider is not None:
-            _validate_ai_provider(patch.ai.provider, runtime)
+            _validate_ai_provider(patch.ai.provider, get_runtime_settings())
             upsert_setting(AI_PROVIDER_KEY, patch.ai.provider)
         if patch.ai.fallback_to_rule_based is not None:
             upsert_setting(AI_FALLBACK_KEY, patch.ai.fallback_to_rule_based)
-
-    if patch.tts is not None and patch.tts.enabled is not None:
-        upsert_setting(TTS_ENABLED_KEY, patch.tts.enabled)
 
     return get_settings_view()
 
@@ -63,16 +65,6 @@ def test_ai_analysis(body: TestAiRequest) -> TestAiResponse:
     )
 
 
-def test_tts_synthesis() -> TestTtsResponse:
-    runtime = get_runtime_settings()
-    if not runtime.tts_enabled:
-        return TestTtsResponse(error="tts is disabled")
-
-    if (audio_url := synthesize_speech("Hello", runtime)) is None:
-        return TestTtsResponse(error="kokoro synthesis failed")
-    return TestTtsResponse(audio_url=audio_url)
-
-
 def _build_settings_view(runtime: RuntimeSettings) -> SettingsView:
     return SettingsView(
         ai=AiSettingsView(
@@ -80,17 +72,14 @@ def _build_settings_view(runtime: RuntimeSettings) -> SettingsView:
             fallback_to_rule_based=runtime.ai_fallback_to_rule_based,
             ollama_available=check_ollama_available(runtime.ollama_base_url),
             openai_configured=bool(runtime.openai_api_key),
-        ),
-        tts=TtsSettingsView(
-            enabled=runtime.tts_enabled,
-            kokoro_available=check_kokoro_available(runtime.kokoro_base_url),
+            openai_model=runtime.openai_model,
         ),
     )
 
 
 def _validate_ai_provider(provider: AiProvider, runtime: RuntimeSettings) -> None:
     if provider == "openai" and not runtime.openai_api_key:
-        msg = "openai provider requires OPENAI_API_KEY"
+        msg = "openai provider requires an API key"
         raise SettingsValidationError(msg)
     if provider == "ollama" and not check_ollama_available(runtime.ollama_base_url):
         msg = "ollama is not available"
