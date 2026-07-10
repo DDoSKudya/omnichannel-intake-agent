@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
@@ -13,6 +14,10 @@ export default defineConfig(({ mode }) => {
       alias: {
         "@": path.resolve(__dirname, "src"),
       },
+    },
+    test: {
+      environment: "node",
+      include: ["src/**/*.test.ts"],
     },
     server: {
       host: true,

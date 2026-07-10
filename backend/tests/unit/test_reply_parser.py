@@ -1,4 +1,6 @@
-from app.ai_chat.reply_parser import parse_user_reply
+import pytest
+
+from app.ai_chat.reply_parser import parse_optional_offer_reply, parse_user_reply
 from app.ai_chat.session_locale import with_session_locale
 
 
@@ -55,3 +57,33 @@ def test_parse_callback_strips_call_prefix() -> None:
         _collected(),
     )
     assert "завтра утром" in result
+
+
+@pytest.mark.parametrize(
+    ("message", "locale", "expected"),
+    [
+        pytest.param("", "ru", "unknown", id="empty-unknown"),
+        pytest.param("да", "ru", "accept", id="ru-accept"),
+        pytest.param("нет", "ru", "decline", id="ru-decline"),
+        pytest.param("yes", "en", "accept", id="en-accept"),
+        pytest.param("nope", "en", "decline", id="en-decline"),
+        pytest.param("maybe later", "en", "unknown", id="ambiguous-unknown"),
+    ],
+)
+def test_parse_optional_offer_reply_equivalence_classes(
+    message: str,
+    locale: str,
+    expected: str,
+) -> None:
+    assert parse_optional_offer_reply(message, locale) == expected  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("step", "message", "expected"),
+    [
+        pytest.param("ask_name", "", "", id="empty-name"),
+        pytest.param("ask_name", "   ", "", id="whitespace-name"),
+    ],
+)
+def test_parse_user_reply_empty_input(step: str, message: str, expected: str) -> None:
+    assert parse_user_reply(step, message, _collected()) == expected  # type: ignore[arg-type]

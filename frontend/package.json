@@ -1,12 +1,14 @@
 {
   "name": "omnichannel-intake-frontend",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
     "typecheck": "vue-tsc -b --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -17,11 +19,13 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.9",
+    "@types/estree": "^1.0.7",
     "@types/node": "^22.13.1",
     "@vitejs/plugin-vue": "^5.2.1",
     "tailwindcss": "^4.0.9",
     "typescript": "^5.7.3",
     "vite": "^6.0.11",
+    "vitest": "^3.0.5",
     "vue-tsc": "^2.2.0"
   }
 }

@@ -1,6 +1,7 @@
 import type { IntakeAttachment, IntakePreview, IntakeRequestDetail } from "@/types/intake";
 
 export type DialogueStep =
+  | "llm"
   | "ask_name"
   | "ask_contact"
   | "ask_issue"
@@ -59,6 +60,7 @@ export type AiChatSessionDetail = {
 };
 
 export type ChatTurn = {
+  id: string;
   role: "bot" | "user";
   message: string;
   detected_language?: "ru" | "en" | null;

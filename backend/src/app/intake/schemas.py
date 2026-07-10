@@ -90,6 +90,7 @@ class IntakeRequestListItem(BaseModel):
     channel: Channel
     request_type: str
     summary: str
+    details: IntakeDetailsField = Field(default_factory=empty_intake_details)
     needs_human: bool
     status: RequestStatus
     attachment_count: int = 0

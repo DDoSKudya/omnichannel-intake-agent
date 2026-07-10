@@ -67,6 +67,10 @@ def dialogue_slots(collected: CollectedSlots) -> CollectedSlots:
     return {key: value for key, value in collected.items() if key in DIALOGUE_SLOT_KEYS}
 
 
+def slot_key_for_step(step: DialogueStep) -> str:
+    return _SLOT_BY_STEP[step]
+
+
 def parse_active_step(value: str) -> DialogueStep:
     if value not in _ACTIVE_STEP_SET:
         msg = f"unknown dialogue step: {value}"
@@ -82,6 +86,14 @@ def resolve_topic(collected: CollectedSlots) -> DialogueTopic:
     if contact:
         return detect_topic(contact)
     return "general"
+
+
+def resolve_rule_step(collected: CollectedSlots) -> DialogueStep:
+    for step in REQUIRED_STEPS:
+        slot = _SLOT_BY_STEP[step]
+        if not str(collected.get(slot, "")).strip():
+            return step
+    return "ask_optional_offer"
 
 
 def get_bot_message(

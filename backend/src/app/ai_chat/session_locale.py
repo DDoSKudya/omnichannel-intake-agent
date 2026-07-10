@@ -1,6 +1,8 @@
-from app.ai_chat.prompts import DialogueLocale, parse_locale
-from app.intake.locale import LOCALE_KEY, resolve_analysis_locale
+from app.ai_chat.prompts import parse_locale
+from app.intake.locale import LOCALE_KEY, AnalysisLocale, resolve_analysis_locale
 from app.intake.types import CollectedSlots
+
+DialogueLocale = AnalysisLocale
 
 
 def session_locale(collected: CollectedSlots) -> DialogueLocale:

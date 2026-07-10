@@ -1047,7 +1047,8 @@
   flex-direction: column;
 }
 
-.voice-chat-column > * {
+.voice-chat-column > .voice-shell,
+.voice-chat-column > .voice-chat-empty {
   display: flex;
   min-height: 0;
   flex: 1;
@@ -1056,6 +1057,7 @@
 
 .voice-confirm-banner {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
@@ -1210,7 +1212,7 @@
 .voice-intake-layout .intake-chat-frame {
   min-height: 0;
   flex: 1;
-  margin: 0 1rem;
+  margin: 0.75rem 1rem 0;
 }
 
 .voice-intake-layout .intake-voice-compose {

@@ -13,8 +13,9 @@ class Settings(BaseSettings):
     ai_provider: str = "rule_based"
     ai_fallback_to_rule_based: bool = True
     ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "llama3.2:3b"
+    ollama_model: str = "llama3.2:1b"
     openai_api_key: str = ""
+    openai_base_url: str = "https://api.openai.com"
     openai_model: str = "gpt-4o-mini"
     upload_dir: str = "data/uploads"
     max_upload_bytes: int = 10 * 1024 * 1024

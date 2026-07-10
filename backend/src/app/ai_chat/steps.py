@@ -1,6 +1,7 @@
 from typing import Literal
 
 DialogueStep = Literal[
+    "llm",
     "ask_name",
     "ask_contact",
     "ask_issue",
@@ -13,5 +14,6 @@ DialogueStep = Literal[
     "ask_urgency",
     "ask_issue_started",
     "ask_account_id",
+    "collecting_optional",
     "done",
 ]

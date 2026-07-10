@@ -25,6 +25,14 @@ _DECLINE_OPTIONAL_RE = re.compile(
     re.IGNORECASE,
 )
 
+_FINISH_INTAKE_RE = re.compile(
+    r"^(?:"
+    r"готово|достаточно|хватит|можно\s+оформлять|оформляй|всё|все|"
+    r"done|enough|finish|prepare|submit|that'?s all"
+    r")\.?$",
+    re.IGNORECASE,
+)
+
 _ACCEPT_OPTIONAL_RE = re.compile(
     r"^(?:"
     r"да|давай|хочу|можно|ок|окей|ага|"
@@ -148,19 +156,48 @@ def parse_user_reply(
 
 
 def wants_optional_details(message: str, locale: DialogueLocale) -> bool:
+    return parse_optional_offer_reply(message, locale) == "accept"
+
+
+def parse_optional_offer_reply(message: str, locale: DialogueLocale) -> str:
+    text = _normalize(message)
+    if not text:
+        return "unknown"
+    if _ACCEPT_OPTIONAL_RE.match(text):
+        return "accept"
+    if _DECLINE_OPTIONAL_RE.match(text):
+        return "decline"
+    lowered = text.lower()
+    if any(token in lowered for token in ("да", "хочу", "добав", "yes", "sure", "add")):
+        return "accept"
+    if any(token in lowered for token in ("нет", "не надо", "достаточно", "no", "skip", "enough")):
+        return "decline"
+    if locale == "en" and "optional" in lowered:
+        return "accept"
+    return "unknown"
+
+
+def wants_finish_intake(message: str, locale: DialogueLocale) -> bool:
     text = _normalize(message)
     if not text:
         return False
-    if _DECLINE_OPTIONAL_RE.match(text):
-        return False
-    if _ACCEPT_OPTIONAL_RE.match(text):
+    if _FINISH_INTAKE_RE.match(text):
         return True
     lowered = text.lower()
-    if any(token in lowered for token in ("да", "хочу", "добав", "yes", "sure", "add")):
-        return True
-    if any(token in lowered for token in ("нет", "не надо", "достаточно", "no", "skip", "enough")):
-        return False
-    return locale == "en" and "optional" in lowered
+    finish_tokens = (
+        "готово",
+        "достаточно",
+        "хватит",
+        "оформля",
+        "можно оформ",
+        "черновик",
+        "finish",
+        "enough",
+        "prepare",
+        "submit",
+        "that's all",
+    )
+    return any(token in lowered for token in finish_tokens)
 
 
 def is_skip_optional(value: str) -> bool:

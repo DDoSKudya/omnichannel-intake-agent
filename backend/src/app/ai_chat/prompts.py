@@ -1,6 +1,8 @@
 from typing import Literal
 
-DialogueLocale = Literal["en", "ru"]
+from app.intake.locale import AnalysisLocale
+
+DialogueLocale = AnalysisLocale
 DialogueTopic = Literal["general", "billing", "support", "sales", "unknown"]
 
 _TOPIC_RULES: tuple[tuple[tuple[str, ...], DialogueTopic], ...] = (
@@ -69,188 +71,169 @@ _STEP_PROMPTS: dict[DialogueLocale, dict[str, dict[DialogueTopic, tuple[str, ...
     "en": {
         "ask_name": {
             "general": (
-                "Hello. Our office is closed right now. May I have your name, please?",
-                "Good evening. You have reached our after-hours line. Who am I speaking with?",
-                "Hi there. I am the virtual intake agent. Could you tell me your name?",
-                "Thank you for calling outside business hours. May I start with your name?",
+                "Hi. I'll help you file a support ticket. What is the customer's name?",
+                "Let's start a new request. Please tell me the client's name.",
+                "Ready when you are — who is the customer for this ticket?",
             ),
             "billing": (
-                "Hello. I can help with billing questions after hours. May I have your name?",
-                "Good evening. For payment-related matters, I will need your name first.",
+                "I'll help log a billing case. What is the customer's name?",
+                "For a payment-related ticket, start with the client's name.",
             ),
             "support": (
-                "Hello. I will help capture your technical issue for the team. What is your name?",
-                "Hi. Our support line is closed, but I can take details. Who am I speaking with?",
+                "I'll capture the technical issue for the team. What is the customer's name?",
+                "Let's document the support case. Who is the affected client?",
             ),
             "sales": (
-                "Hello. I can pass sales inquiries to the team. May I have your name, please?",
-                "Good evening. For product or pricing questions, let us start with your name.",
+                "I'll pass this to sales. What is the prospective customer's name?",
+                "For a sales inquiry, who is the client we should contact?",
             ),
-            "unknown": ("Hello. Our office is closed. May I have your name?",),
+            "unknown": ("What is the customer's name for this ticket?",),
         },
         "ask_contact": {
             "general": (
-                "Thank you, {name}. How can we reach you — phone or email?",
-                "Got it, {name}. What is the best contact number or email for you?",
-                "Thanks, {name}. Please share a phone number or email where we can call back.",
-                "Appreciate that, {name}. How should our team contact you?",
+                "Thanks. How can we reach {name} — phone or email?",
+                "Got it. What is the best phone number or email for {name}?",
+                "Please share a contact for {name} — phone or email.",
             ),
             "billing": (
-                "Thank you, {name}. For billing follow-up, what phone or email should we use?",
-                "Thanks, {name}. Please share the contact tied to your account.",
+                "For billing follow-up on {name}, what phone or email should we use?",
+                "Which contact is tied to {name}'s account?",
             ),
             "support": (
-                "Thank you, {name}. What number or email should support use for updates?",
-                "Got it, {name}. Share the best contact in case we need to troubleshoot.",
+                "What number or email should support use for updates on {name}'s case?",
+                "Share the best contact for {name} in case we need to troubleshoot.",
             ),
             "sales": (
-                "Thank you, {name}. Where can our sales team reach you?",
-                "Thanks, {name}. Please leave a phone or email for a sales callback.",
+                "Where can our sales team reach {name}?",
+                "Please leave a phone or email for {name}.",
             ),
-            "unknown": ("How can we contact you, {name}?",),
+            "unknown": ("How can we contact {name}?",),
         },
         "ask_issue": {
             "general": (
-                "Please describe your request in a few words.",
-                "What can we help you with today?",
-                "Briefly tell me what happened or what you need.",
+                "Briefly describe the customer's request or problem.",
+                "What does the client need help with?",
+                "Summarize the issue in a few words.",
             ),
             "billing": (
-                "Please describe the billing issue — charges, invoices, or refunds.",
-                "What payment or subscription problem are you experiencing?",
-                "Tell me briefly about the charge or invoice concern.",
-                "Which billing detail should our team review first?",
+                "Describe the billing issue — charges, invoices, or refunds.",
+                "What payment or subscription problem is the customer experiencing?",
+                "Which billing detail should the team review first?",
             ),
             "support": (
-                "What seems to be wrong with the device or service?",
-                "Please describe the error or connection problem.",
-                "What happened before the issue started?",
-                "Tell me the symptoms — what is not working as expected?",
+                "What is wrong with the customer's device or service?",
+                "Describe the error or connection problem.",
+                "What symptoms is the client seeing?",
             ),
             "sales": (
-                "What product or plan are you interested in?",
-                "Tell me what you would like to buy or learn about.",
-                "Which offer or subscription are you considering?",
+                "What product or plan is the customer interested in?",
+                "What would the client like to buy or learn about?",
             ),
-            "unknown": ("Please describe your issue briefly.",),
+            "unknown": ("Please describe the customer's issue briefly.",),
         },
         "ask_callback": {
             "general": (
-                "When is a convenient time for us to call you back?",
-                "What time window works best for a callback?",
-                "When should our team follow up with you?",
+                "When is a good time to call {name} back?",
+                "What time window works for a callback to the client?",
+                "When should the team follow up with {name}?",
             ),
             "billing": (
-                "When can our billing team call you about this charge?",
-                "What time suits you for a payment follow-up call?",
-                "When should finance reach you to resolve the billing issue?",
+                "When can billing call {name} about this charge?",
+                "What time suits a payment follow-up for the client?",
             ),
             "support": (
-                "When can support call you to troubleshoot this issue?",
-                "What time works for a technical follow-up?",
-                "When should an engineer call back about the device problem?",
+                "When can support call {name} to troubleshoot?",
+                "What time works for a technical follow-up with the client?",
             ),
             "sales": (
-                "When would you like a sales specialist to call about pricing?",
-                "What time is best for a product consultation?",
-                "When can sales reach you to discuss the offer?",
+                "When should sales call {name} about pricing?",
+                "What time is best for a product consultation with the client?",
             ),
-            "unknown": ("When is a good time to call you back?",),
+            "unknown": ("When should we call the customer back?",),
         },
     },
     "ru": {
         "ask_name": {
             "general": (
-                "Здравствуйте. Сейчас офис закрыт. Подскажите, пожалуйста, как вас зовут?",
-                "Добрый вечер. Вы попали на линию вне рабочего времени. Как к вам обращаться?",
-                (
-                    "Здравствуйте. Я виртуальный агент приёма обращений. "
-                    "Назовите, пожалуйста, ваше имя."
-                ),
-                "Спасибо за звонок вне часов работы. Начнём с вашего имени.",
+                "Здравствуйте. Помогу оформить заявку. Как зовут клиента?",
+                "Начнём новую заявку — укажите имя клиента.",
+                "Готов записать обращение. Как зовут клиента по этому кейсу?",
             ),
             "billing": (
-                "Здравствуйте. Помогу зафиксировать вопрос по оплате. Как вас зовут?",
-                "Добрый вечер. По вопросам платежей сначала уточню ваше имя.",
+                "Зафиксирую вопрос по оплате. Как зовут клиента?",
+                "Для биллинговой заявки начнём с имени клиента.",
             ),
             "support": (
-                "Здравствуйте. Запишу техническую проблему для команды поддержки. Как вас зовут?",
-                "Здравствуйте. Линия поддержки закрыта, но я приму детали. Ваше имя?",
+                "Запишу техническую проблему для команды. Как зовут клиента?",
+                "Оформим обращение в поддержку — имя клиента?",
             ),
             "sales": (
-                "Здравствуйте. Передам запрос в отдел продаж. Как вас зовут?",
-                "Добрый вечер. По продуктам и ценам начнём с вашего имени.",
+                "Передам запрос в продажи. Как зовут потенциального клиента?",
+                "Для заявки в отдел продаж — имя клиента?",
             ),
-            "unknown": ("Здравствуйте. Офис закрыт. Как вас зовут?",),
+            "unknown": ("Как зовут клиента по этой заявке?",),
         },
         "ask_contact": {
             "general": (
-                "Спасибо, {name}. Как с вами связаться — телефон или email?",
-                "Понял(а), {name}. Оставьте номер телефона или email для связи.",
-                "Спасибо, {name}. Укажите контакт, по которому мы сможем перезвонить.",
-                "Хорошо, {name}. Куда лучше написать или позвонить?",
+                "Спасибо. Как связаться с {name} — телефон или email?",
+                "Укажите номер телефона или email клиента {name}.",
+                "Оставьте контакт для {name}, по которому можно перезвонить.",
             ),
             "billing": (
-                "Спасибо, {name}. Для вопроса по оплате укажите контакт, привязанный к аккаунту.",
-                "Спасибо, {name}. Оставьте телефон или email для отдела биллинга.",
+                "Для вопроса по оплате укажите контакт {name}, привязанный к аккаунту.",
+                "Какой телефон или email использовать для {name}?",
             ),
             "support": (
-                "Спасибо, {name}. Какой номер или email использовать для связи по проблеме?",
-                "Понял(а), {name}. Оставьте контакт на случай уточнений от поддержки.",
+                "Какой номер или email указать для связи по проблеме {name}?",
+                "Оставьте контакт клиента {name} на случай уточнений от поддержки.",
             ),
             "sales": (
-                "Спасибо, {name}. Куда может позвонить менеджер по продажам?",
-                "Спасибо, {name}. Укажите телефон или email для консультации.",
+                "Куда может позвонить менеджер, чтобы связаться с {name}?",
+                "Укажите телефон или email клиента {name}.",
             ),
-            "unknown": ("Как с вами связаться, {name}?",),
+            "unknown": ("Как связаться с клиентом {name}?",),
         },
         "ask_issue": {
             "general": (
-                "Кратко опишите, пожалуйста, суть обращения.",
-                "Чем мы можем помочь?",
-                "Расскажите в нескольких словах, что произошло или что вам нужно.",
+                "Кратко опишите суть обращения клиента.",
+                "С чем клиенту нужна помощь?",
+                "В нескольких словах — что произошло или что требуется?",
             ),
             "billing": (
                 "Опишите вопрос по оплате — списание, счёт или возврат.",
-                "Какая именно проблема с платежом или подпиской?",
-                "Расскажите кратко о спорном списании или счёте.",
+                "Какая проблема с платежом или подпиской у клиента?",
                 "Что в биллинге нужно проверить в первую очередь?",
             ),
             "support": (
-                "Что именно не работает в устройстве или сервисе?",
+                "Что именно не работает у клиента — устройство или сервис?",
                 "Опишите ошибку или проблему с подключением.",
-                "Что происходило перед появлением сбоя?",
-                "Какие симптомы вы наблюдаете?",
+                "Какие симптомы наблюдает клиент?",
             ),
             "sales": (
-                "Какой продукт или тариф вас интересует?",
-                "Расскажите, что хотите купить или узнать.",
-                "Какое предложение или подписку вы рассматриваете?",
+                "Какой продукт или тариф интересует клиента?",
+                "Что клиент хочет купить или узнать?",
             ),
-            "unknown": ("Кратко опишите проблему.",),
+            "unknown": ("Кратко опишите проблему клиента.",),
         },
         "ask_callback": {
             "general": (
-                "Когда вам удобно, чтобы мы перезвонили?",
-                "В какое время лучше связаться с вами?",
-                "Когда команде удобно сделать обратный звонок?",
+                "Когда удобно перезвонить клиенту {name}?",
+                "В какое время лучше связаться с {name}?",
+                "Когда команде сделать обратный звонок {name}?",
             ),
             "billing": (
-                "Когда биллинг может перезвонить по этому списанию?",
-                "В какое время удобен звонок по вопросу оплаты?",
-                "Когда связаться с вами по финансовому вопросу?",
+                "Когда биллинг может перезвонить {name} по этому списанию?",
+                "В какое время удобен звонок клиенту по вопросу оплаты?",
             ),
             "support": (
-                "Когда поддержка может перезвонить по этой проблеме?",
-                "В какое время удобен технический звонок?",
-                "Когда инженеру связаться с вами по сбою?",
+                "Когда поддержка может перезвонить {name} по этой проблеме?",
+                "В какое время удобен технический звонок клиенту?",
             ),
             "sales": (
-                "Когда менеджер по продажам может позвонить по ценам?",
-                "В какое время удобна консультация по продукту?",
-                "Когда отдел продаж может с вами связаться?",
+                "Когда менеджер может позвонить {name} по ценам?",
+                "В какое время удобна консультация для клиента?",
             ),
-            "unknown": ("Когда вам перезвонить?",),
+            "unknown": ("Когда перезвонить клиенту?",),
         },
     },
 }
@@ -289,6 +272,18 @@ def pick_prompt(
     return prompt.replace(", {name}", "").replace("{name}", "").strip()
 
 
+def prepare_review_message(locale: DialogueLocale) -> str:
+    if locale == "ru":
+        return "Черновик заявки готов. Проверьте данные перед отправкой."
+    return "The ticket draft is ready. Please review the details before submitting."
+
+
+def resume_after_preview_message(locale: DialogueLocale) -> str:
+    if locale == "ru":
+        return "Хорошо, продолжим. Что ещё нужно уточнить или добавить?"
+    return "Sure, let's continue. What else should we clarify or add?"
+
+
 def confirmation_message(locale: DialogueLocale, request_id: str) -> str:
     if locale == "ru":
         return (
@@ -313,49 +308,56 @@ def attachment_only_nudge(locale: DialogueLocale) -> str:
 
 _OPTIONAL_OFFER: dict[DialogueLocale, str] = {
     "en": (
-        "I have the essentials. Would you like to add optional details "
-        "(company, product, urgency, account ID)? Say yes to continue or no to finish."
+        "Required fields are recorded. Would you like to add optional details "
+        "(company, city, product, urgency, account ID)? "
+        "Reply yes or no."
     ),
     "ru": (
-        "Основные данные записаны. Хотите добавить необязательные детали "
-        "(компания, продукт, срочность, ID аккаунта)? "
-        "Ответьте «да», чтобы продолжить, или «нет», чтобы завершить."
+        "Обязательные данные записаны. Хотите добавить необязательные детали "
+        "(компания, город, продукт, срочность, ID аккаунта)? "
+        "Ответьте «да» или «нет»."
     ),
 }
 
 _OPTIONAL_STEP_PROMPTS: dict[DialogueLocale, dict[str, str]] = {
     "en": {
-        "ask_company": "What company or organization is this for? Say skip if not applicable.",
-        "ask_city": "Which city or region are you in? Say skip if you prefer not to share.",
+        "ask_company": (
+            "What company or organization is the customer from? Say skip if not applicable."
+        ),
+        "ask_city": "Which city or region is the customer in? Say skip if unknown.",
         "ask_contact_method": (
-            "How should we contact you — phone, email, messenger, or any? "
+            "How should we contact the customer — phone, email, messenger, or any? "
             "Say skip to keep the current contact."
         ),
         "ask_product": "Which product or service is affected? Say skip if unsure.",
-        "ask_urgency": "Is this normal or urgent? Say skip if it does not matter.",
-        "ask_issue_started": "When did the issue start? Say skip if you do not know.",
-        "ask_account_id": "Do you have an account, subscription, or order ID? Say skip if none.",
+        "ask_urgency": (
+            "Is this normal or urgent for the customer? Say skip if it does not matter."
+        ),
+        "ask_issue_started": "When did the customer's issue start? Say skip if unknown.",
+        "ask_account_id": "Customer account, subscription, or order ID? Say skip if none.",
     },
     "ru": {
         "ask_company": (
-            "Укажите компанию или организацию. Напишите «пропустить», если не актуально."
+            "Компания или организация клиента? Напишите «пропустить», если не актуально."
         ),
         "ask_city": (
-            "Из какого вы города или региона? Напишите «пропустить», если не хотите указывать."
+            "Город или регион клиента? Напишите «пропустить», если неизвестно."
         ),
         "ask_contact_method": (
-            "Как удобнее связаться — телефон, email, мессенджер или любой способ? "
+            "Как связаться с клиентом — телефон, email, мессенджер или любой способ? "
             "Напишите «пропустить», чтобы оставить текущий контакт."
         ),
         "ask_product": (
             "Какой продукт или услуга затронуты? Напишите «пропустить», если не уверены."
         ),
         "ask_urgency": (
-            "Насколько срочно — обычная или срочная? Напишите «пропустить», если не важно."
+            "Срочность для клиента — обычная или срочная? Напишите «пропустить», если не важно."
         ),
-        "ask_issue_started": "Когда началась проблема? Напишите «пропустить», если не помните.",
+        "ask_issue_started": (
+            "Когда у клиента началась проблема? Напишите «пропустить», если неизвестно."
+        ),
         "ask_account_id": (
-            "Есть ID аккаунта, подписки или заказа? Напишите «пропустить», если нет."
+            "ID аккаунта, подписки или заказа клиента? Напишите «пропустить», если нет."
         ),
     },
 }

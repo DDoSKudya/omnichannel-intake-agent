@@ -14,8 +14,9 @@ def _runtime(*, provider: AiProvider = "ollama", fallback: bool = True) -> Runti
         ai_provider=provider,
         ai_fallback_to_rule_based=fallback,
         ollama_base_url="http://ollama:11434",
-        ollama_model="llama3.2:3b",
+        ollama_model="llama3.2:1b",
         openai_api_key="",
+        openai_base_url="https://api.openai.com",
         openai_model="gpt-4o-mini",
     )
 
@@ -54,3 +55,39 @@ def test_parse_analysis_content_maps_fields() -> None:
     assert result.provider == "ollama"
     assert result.request_type == "billing"
     assert result.needs_human is True
+
+
+def test_parse_analysis_content_tolerates_null_details_and_missing_needs_human() -> None:
+    payload = json.dumps(
+        {
+            "request_type": "support",
+            "summary": "Customer reports a device issue.",
+            "details": {
+                "issue_description": "Laptop not turning on.",
+                "account_or_order_id": None,
+                "urgency": None,
+                "issue_started_when": None,
+            },
+        }
+    )
+    result = parse_analysis_content(payload, "ollama")
+    assert result.request_type == "support"
+    assert result.details == {"issue_description": "Laptop not turning on."}
+    assert result.needs_human is True
+
+
+def test_parse_analysis_content_defaults_needs_human_for_general() -> None:
+    payload = json.dumps(
+        {
+            "request_type": "general",
+            "summary": "General inquiry.",
+            "details": {},
+        }
+    )
+    result = parse_analysis_content(payload, "openai")
+    assert result.needs_human is False
+
+
+def test_parse_analysis_content_rejects_invalid_json() -> None:
+    with pytest.raises(ValueError, match="invalid LLM response content"):
+        parse_analysis_content("{not json", "ollama")

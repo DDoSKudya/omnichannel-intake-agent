@@ -22,6 +22,7 @@ import { useI18n } from "@/composables/useI18n";
 import { useToast } from "@/composables/useToast";
 import type { IntakeRequestDetail } from "@/types/intake";
 import { listRequestDataSections } from "@/utils/intakeFields";
+import { formatRequestSummary } from "@/utils/requestSummary";
 
 const route = useRoute();
 const router = useRouter();
@@ -56,6 +57,13 @@ const hasAttachments = computed(
 );
 
 const showSummary = computed(() => !hasRequestData.value);
+
+const summaryText = computed(() => {
+  if (!request.value) {
+    return "";
+  }
+  return formatRequestSummary(request.value.summary, t, request.value.details);
+});
 
 const providerLabel = computed(() => {
   if (!request.value) {
@@ -243,7 +251,7 @@ async function removeRequest() {
 
           <section v-if="showSummary" class="request-detail-block">
             <h2 class="request-detail-section-title">{{ t("detail.summary") }}</h2>
-            <p class="request-detail-summary">{{ request.summary }}</p>
+            <p class="request-detail-summary">{{ summaryText }}</p>
           </section>
         </section>
 
