@@ -26,7 +26,7 @@ description = "Run linters"
 run = [
   "python scripts/setup_env.py",
   "uv sync --directory backend --all-groups",
-  "uv run --directory backend pre-commit install",
+  "bash -c 'if [ -z \"${CI:-}\" ]; then uv run --directory backend pre-commit install; fi'",
   "uv run --directory backend pre-commit run --all-files",
   "uv run --directory backend mypy",
   "npm --prefix frontend ci",

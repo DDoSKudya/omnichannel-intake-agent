@@ -141,9 +141,7 @@ def format_intake_status(collected: CollectedSlots, locale: str) -> str:
 
         if missing_optional:
             labels = ", ".join(slot_label(key, locale) for key in missing_optional)
-            lines.append(
-                f"Желательно уточнить по ситуации (не все сразу): {labels}."
-            )
+            lines.append(f"Желательно уточнить по ситуации (не все сразу): {labels}.")
         return "\n".join(lines)
 
     lines = ["Current intake progress:"]
@@ -169,16 +167,10 @@ def format_required_checklist(locale: str) -> str:
     if locale == "ru":
         required = ", ".join(slot_label(key, "ru") for key in REQUIRED_INTAKE_SLOTS)
         optional = ", ".join(slot_label(key, "ru") for key in OPTIONAL_INTAKE_SLOTS)
-        return (
-            f"Обязательные поля заявки: {required}. "
-            f"Дополнительные (по уместности): {optional}."
-        )
+        return f"Обязательные поля заявки: {required}. Дополнительные (по уместности): {optional}."
     required = ", ".join(slot_label(key, "en") for key in REQUIRED_INTAKE_SLOTS)
     optional = ", ".join(slot_label(key, "en") for key in OPTIONAL_INTAKE_SLOTS)
-    return (
-        f"Required request fields: {required}. "
-        f"Optional (when relevant): {optional}."
-    )
+    return f"Required request fields: {required}. Optional (when relevant): {optional}."
 
 
 def issue_detail_hint(locale: str) -> str:

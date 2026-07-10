@@ -1,7 +1,5 @@
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 from app.analysis.ollama_runtime import (
     ensure_ollama_model_loaded,
     is_model_loaded_in_memory,

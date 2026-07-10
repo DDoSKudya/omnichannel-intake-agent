@@ -90,9 +90,10 @@ def advance_llm_intake(collected: CollectedSlots, user_message: str) -> Collecte
     if optional_status == "accepted":
         rounds = int(updated.get(INTAKE_OPTIONAL_ROUND_KEY, "0") or "0") + 1
         updated[INTAKE_OPTIONAL_ROUND_KEY] = str(rounds)
-        if wants_finish_intake(user_message, locale) or parse_optional_offer_reply(
-            user_message, locale
-        ) == "decline":
+        if (
+            wants_finish_intake(user_message, locale)
+            or parse_optional_offer_reply(user_message, locale) == "decline"
+        ):
             updated[INTAKE_OPTIONAL_STATUS_KEY] = "done"
             updated[INTAKE_PROGRESS_STEP_KEY] = "done"
         else:

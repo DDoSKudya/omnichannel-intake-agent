@@ -364,7 +364,7 @@ mise run lint     # ruff, mypy, pre-commit, vue-tsc
 mise run test     # pytest + vitest + npm run build
 ```
 
-CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — `lint` и `test` на push/PR в `develop`.
+CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — параллельно `pre-commit`, backend (mypy + pytest с PostgreSQL), frontend (typecheck + vitest + build), `docker compose build`.
 
 ---
 

@@ -5,7 +5,6 @@ from app.ai_chat.intake_flow import (
     intake_ready_for_preview,
     mark_llm_intake_mode,
     should_send_optional_offer_prompt,
-    with_progress_step,
 )
 from app.ai_chat.session_locale import with_session_locale
 

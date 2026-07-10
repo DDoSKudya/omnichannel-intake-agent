@@ -1976,7 +1976,7 @@ mise run test
 - `backend/tests/integration/` — с TestClient; часть тестов пропуск без Docker/БД.
 - `frontend/src/**/*.test.ts` — модульные тесты клиента (vitest) для чистых утилит (`requestSummary`, `fileExtension`, `typingDelay`, …). Приоритет P0: happy path, пустой ввод, границы; P1: enum-поля и локализация.
 - Текущие счётчики: **120 passed** на сервере (13 интеграционных пропущено), **37 passed** в клиенте (модульные тесты).
-- непрерывная интеграция: `.github/workflows/ci.yml` — `mise run lint`, `mise run test` (pytest + модульные тесты клиента + сборка), `docker compose build`.
+- непрерывная интеграция: `.github/workflows/ci.yml` — параллельно `pre-commit`, backend (`mypy`, `pytest` с PostgreSQL), frontend (`typecheck`, vitest, build), `docker compose build`.
 
 ---
 

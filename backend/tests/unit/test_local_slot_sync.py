@@ -17,10 +17,7 @@ def test_sync_intake_slots_locally_fills_name_and_contact() -> None:
 
 def test_sync_intake_slots_locally_preserves_existing() -> None:
     base = with_session_locale({"customer_name": "Anna"}, "en")
-    transcript = (
-        "Specialist: Anna\n"
-        "Specialist: +38269123456"
-    )
+    transcript = "Specialist: Anna\nSpecialist: +38269123456"
     collected = sync_intake_slots_locally(transcript, base)
     assert collected["customer_name"] == "Anna"
     assert collected["contact"] == "38269123456"
